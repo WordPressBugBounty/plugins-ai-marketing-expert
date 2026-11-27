@@ -25,16 +25,16 @@ final class Plugin {
 	/**
 	 * Module manager instance.
 	 *
-	 * @var ModuleManager
+	 * @var ModuleManager|null
 	 */
-	private ModuleManager $modules;
+	private ?ModuleManager $modules = null;
 
 	/**
 	 * Admin handler.
 	 *
-	 * @var Admin
+	 * @var Admin|null
 	 */
-	private Admin $admin;
+	private ?Admin $admin = null;
 
 	/**
 	 * Dashboard widget handler.
@@ -42,13 +42,6 @@ final class Plugin {
 	 * @var DashboardWidget|null
 	 */
 	private ?DashboardWidget $dashboard_widget = null;
-
-	/**
-	 * Upgrade notice handler.
-	 *
-	 * @var UpgradeNotice|null
-	 */
-	private ?UpgradeNotice $upgrade_notice = null;
 
 	/**
 	 * WooCommerce Cart Tracker & Recovery Engine.
@@ -60,9 +53,9 @@ final class Plugin {
 	/**
 	 * REST API handler.
 	 *
-	 * @var RestApi
+	 * @var RestApi|null
 	 */
-	private RestApi $rest_api;
+	private ?RestApi $rest_api = null;
 
 	/**
 	 * Whether active modules have been initialized.
@@ -146,8 +139,10 @@ final class Plugin {
 	 */
 	public function on_plugins_loaded(): void {
 		// Discover modules early so admin and REST handlers can reference them.
-		$this->modules = new ModuleManager();
-		$this->modules->discover_modules();
+		if ( null === $this->modules ) {
+			$this->modules = new ModuleManager();
+			$this->modules->discover_modules();
+		}
 
 		// Initialize admin if in admin context.
 		if ( is_admin() ) {
@@ -156,10 +151,6 @@ final class Plugin {
 			// Dashboard widget (WP admin dashboard only).
 			require_once AIME_PLUGIN_DIR . 'includes/admin/class-dashboard-widget.php';
 			$this->dashboard_widget = new DashboardWidget( $this->modules );
-
-			// Upgrade to Pro notice.
-			require_once AIME_PLUGIN_DIR . 'includes/admin/class-upgrade-notice.php';
-			$this->upgrade_notice = new UpgradeNotice();
 		}
 
 		/**
@@ -203,6 +194,7 @@ final class Plugin {
 		}
 
 		// Direct external server cron execution (?aime_cron=1&token=...).
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External server cron request authenticated via secret token.
 		if ( isset( $_GET['aime_cron'] ) && ! empty( $_GET['token'] ) ) {
 			$this->handle_external_cron_request();
 		}
@@ -234,6 +226,7 @@ final class Plugin {
 	 * Handle direct external server cron request (?aime_cron=1&token=...).
 	 */
 	private function handle_external_cron_request(): void {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External server cron request authenticated via secret token.
 		$token    = sanitize_text_field( wp_unslash( $_GET['token'] ?? '' ) );
 		$expected = get_option( 'aime_cron_secret_token' );
 		if ( empty( $expected ) ) {
@@ -244,8 +237,6 @@ final class Plugin {
 		if ( ! hash_equals( (string) $expected, (string) $token ) ) {
 			wp_die( 'Unauthorized: invalid cron token.', 'Unauthorized', array( 'response' => 403 ) );
 		}
-
-		@set_time_limit( 120 );
 
 		do_action( 'aime_minutely_tasks' );
 		do_action( 'aime_process_email_queue' );
@@ -365,7 +356,7 @@ final class Plugin {
 		do_action( 'aime_minutely_tasks' );
 
 		// Process scheduled workflows.
-		do_action( 'aime_workflow_dispatch_due' );
+		do_action( 'aime_workflow_dispatch' );
 
 		// Process scheduled social media posts.
 		do_action( 'aime_publish_scheduled_social_posts' );
@@ -406,12 +397,12 @@ final class Plugin {
 	/**
 	 * Initialize active modules once translations are available.
 	 */
-	private function init_active_modules(): void {
+	public function init_active_modules(): void {
 		if ( $this->modules_initialized ) {
 			return;
 		}
 
-		$this->modules->init_active_modules();
+		$this->modules()->init_active_modules();
 		$this->modules_initialized = true;
 	}
 
@@ -421,6 +412,10 @@ final class Plugin {
 	 * @return ModuleManager
 	 */
 	public function modules(): ModuleManager {
+		if ( null === $this->modules ) {
+			$this->modules = new ModuleManager();
+			$this->modules->discover_modules();
+		}
 		return $this->modules;
 	}
 
@@ -431,6 +426,6 @@ final class Plugin {
 	 * @return Module|null
 	 */
 	public function module( string $module_id ): ?Module {
-		return $this->modules->get( $module_id );
+		return $this->modules()->get( $module_id );
 	}
 }

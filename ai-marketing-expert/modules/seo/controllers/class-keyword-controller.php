@@ -20,7 +20,7 @@ class KeywordController {
 	 */
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$kw_table = $wpdb->prefix . 'aime_seo_keywords';
 
 		$page     = max( 1, (int) $request->get_param( 'page' ) );
 		$per_page = min( 100, max( 1, (int) ( $request->get_param( 'per_page' ) ?: 20 ) ) );
@@ -59,18 +59,21 @@ class KeywordController {
 
 		if ( ! empty( $values ) ) {
 			$total = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_keywords WHERE {$where_sql}",
+				"SELECT COUNT(*) FROM %i WHERE {$where_sql}",
+				$kw_table,
 				...$values
 			) );
 
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_keywords WHERE {$where_sql} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
+				$kw_table,
 				...array_merge( $values, array( $per_page, $offset ) )
 			) );
 		} else {
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_keywords" );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $kw_table ) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_keywords ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
+				"SELECT * FROM %i ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
+				$kw_table,
 				$per_page,
 				$offset
 			) );
@@ -89,21 +92,6 @@ class KeywordController {
 	 * Create a keyword.
 	 */
 	public function store( \WP_REST_Request $request ): \WP_REST_Response {
-		// Free limit check.
-		if ( ! aime_has_pro() ) {
-			$limit = aime_free_limits()['seo_keywords_saved'] ?? 50;
-			if ( SeoModule::get_keyword_count() >= $limit ) {
-				return new \WP_REST_Response( array(
-					'success' => false,
-					'message' => sprintf(
-						/* translators: %d: saved keyword limit */
-						__( 'Free plan allows up to %d saved keywords. Upgrade to Pro for unlimited.', 'ai-marketing-expert' ),
-						$limit
-					),
-				), 403 );
-			}
-		}
-
 		global $wpdb;
 		$p = $wpdb->prefix;
 
@@ -128,7 +116,8 @@ class KeywordController {
 			), 400 );
 		}
 
-		$wpdb->insert( "{$p}aime_seo_keywords", $data );
+		$kw_table = $wpdb->prefix . 'aime_seo_keywords';
+		$wpdb->insert( $kw_table, $data );
 		$id = $wpdb->insert_id;
 
 		if ( ! $id ) {
@@ -139,7 +128,8 @@ class KeywordController {
 		}
 
 		$keyword = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_keywords WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$kw_table,
 			$id
 		) );
 
@@ -154,11 +144,13 @@ class KeywordController {
 	 */
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$kw_table   = $wpdb->prefix . 'aime_seo_keywords';
+		$hist_table = $wpdb->prefix . 'aime_seo_rank_history';
+		$id         = (int) $request->get_param( 'id' );
 
 		$keyword = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_keywords WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$kw_table,
 			$id
 		) );
 
@@ -171,7 +163,8 @@ class KeywordController {
 
 		// Also fetch rank history.
 		$rank_history = $wpdb->get_results( $wpdb->prepare(
-			"SELECT rank_position, url, search_engine, checked_at FROM {$p}aime_seo_rank_history WHERE keyword_id = %d ORDER BY checked_at DESC LIMIT 30",
+			"SELECT rank_position, url, search_engine, checked_at FROM %i WHERE keyword_id = %d ORDER BY checked_at DESC LIMIT 30",
+			$hist_table,
 			$id
 		) );
 
@@ -187,11 +180,12 @@ class KeywordController {
 	 */
 	public function update( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$kw_table = $wpdb->prefix . 'aime_seo_keywords';
+		$id       = (int) $request->get_param( 'id' );
 
 		$exists = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$p}aime_seo_keywords WHERE id = %d",
+			"SELECT id FROM %i WHERE id = %d",
+			$kw_table,
 			$id
 		) );
 
@@ -228,10 +222,11 @@ class KeywordController {
 			$data['cpc_estimate'] = (float) $cpc;
 		}
 
-		$wpdb->update( "{$p}aime_seo_keywords", $data, array( 'id' => $id ) );
+		$wpdb->update( $kw_table, $data, array( 'id' => $id ) );
 
 		$keyword = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_keywords WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$kw_table,
 			$id
 		) );
 
@@ -246,10 +241,11 @@ class KeywordController {
 	 */
 	public function destroy( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$kw_table   = $wpdb->prefix . 'aime_seo_keywords';
+		$hist_table = $wpdb->prefix . 'aime_seo_rank_history';
+		$id         = (int) $request->get_param( 'id' );
 
-		$deleted = $wpdb->delete( "{$p}aime_seo_keywords", array( 'id' => $id ) );
+		$deleted = $wpdb->delete( $kw_table, array( 'id' => $id ) );
 
 		if ( ! $deleted ) {
 			return new \WP_REST_Response( array(
@@ -259,7 +255,7 @@ class KeywordController {
 		}
 
 		// Clean up rank history.
-		$wpdb->delete( "{$p}aime_seo_rank_history", array( 'keyword_id' => $id ) );
+		$wpdb->delete( $hist_table, array( 'keyword_id' => $id ) );
 
 		return new \WP_REST_Response( array( 'success' => true ) );
 	}
@@ -278,18 +274,21 @@ class KeywordController {
 		}
 
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$kw_table   = $wpdb->prefix . 'aime_seo_keywords';
+		$hist_table = $wpdb->prefix . 'aime_seo_rank_history';
 
 		$ids     = array_map( 'absint', $ids );
 		$holders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
 		$wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$p}aime_seo_keywords WHERE id IN ({$holders})",
+			"DELETE FROM %i WHERE id IN ({$holders})",
+			$kw_table,
 			...$ids
 		) );
 
 		$wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$p}aime_seo_rank_history WHERE keyword_id IN ({$holders})",
+			"DELETE FROM %i WHERE keyword_id IN ({$holders})",
+			$hist_table,
 			...$ids
 		) );
 

@@ -49,7 +49,7 @@ class FunnelController {
 
 			// Funnel sequences counts.
 			$seq_counts = $wpdb->get_results(
-				$wpdb->prepare( "SELECT funnel_id, COUNT(*) as cnt FROM {$p}aime_funnel_sequences WHERE funnel_id IN ({$id_placeholders}) GROUP BY funnel_id", ...$ids ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				$wpdb->prepare( "SELECT funnel_id, COUNT(*) as cnt FROM %i WHERE funnel_id IN ({$id_placeholders}) GROUP BY funnel_id", $p . 'aime_funnel_sequences', ...$ids ),
 				OBJECT_K
 			);
 
@@ -60,11 +60,12 @@ class FunnelController {
 						COUNT(*) as enrolled,
 						SUM(CASE WHEN status IN ('active', 'waiting') THEN 1 ELSE 0 END) as active,
 						SUM(CASE WHEN status = 'completed' THEN 1 ELSE 0 END) as completed
-					 FROM {$p}aime_funnel_subscribers
+					 FROM %i
 					 WHERE funnel_id IN ({$id_placeholders})
 					 GROUP BY funnel_id",
+					$p . 'aime_funnel_subscribers',
 					...$ids
-				), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				),
 				OBJECT_K
 			);
 
@@ -86,11 +87,11 @@ class FunnelController {
 
 		// Overview totals across all funnels for dashboard cards.
 		$overview = array(
-			'total_automations'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels" ),
-			'published_automations' => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels WHERE status = 'published'" ),
-			'total_enrolled'        => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers" ),
-			'total_active'          => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers WHERE status IN ('active', 'waiting')" ),
-			'total_completed'       => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnel_subscribers WHERE status = 'completed'" ),
+			'total_automations'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_funnels' ) ),
+			'published_automations' => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_funnels', 'published' ) ),
+			'total_enrolled'        => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_funnel_subscribers' ) ),
+			'total_active'          => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status IN (%s, %s)', $p . 'aime_funnel_subscribers', 'active', 'waiting' ) ),
+			'total_completed'       => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_funnel_subscribers', 'completed' ) ),
 		);
 
 		return new \WP_REST_Response( array(
@@ -128,23 +129,6 @@ class FunnelController {
 
 	public function store( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-
-		// Free tier: limited number of automation funnels.
-		if ( ! aime_has_pro() ) {
-			$limits   = aime_free_limits();
-			$max_free = (int) ( $limits['email_funnels'] ?? 2 );
-			$count    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->prefix}aime_funnels" );
-			if ( $count >= $max_free ) {
-				return new \WP_REST_Response( array(
-					'message'       => sprintf(
-						/* translators: %d: number of automation funnels allowed on the free plan. */
-						__( 'Free sites can create %d automation funnels. Upgrade to Pro for unlimited automations.', 'ai-marketing-expert' ),
-						$max_free
-					),
-					'limit_reached' => true,
-				), 403 );
-			}
-		}
 
 		$data = $this->sanitize( $request );
 		$data['created_by'] = get_current_user_id();
@@ -204,23 +188,6 @@ class FunnelController {
 		global $wpdb;
 		$p  = $wpdb->prefix;
 		$id = absint( $request->get_param( 'id' ) );
-
-		// Duplicating creates a new funnel — same free-tier limit as store().
-		if ( ! aime_has_pro() ) {
-			$limits   = aime_free_limits();
-			$max_free = (int) ( $limits['email_funnels'] ?? 2 );
-			$count    = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_funnels" );
-			if ( $count >= $max_free ) {
-				return new \WP_REST_Response( array(
-					'message'       => sprintf(
-						/* translators: %d: number of automation funnels allowed on the free plan. */
-						__( 'Free sites can create %d automation funnels. Upgrade to Pro for unlimited automations.', 'ai-marketing-expert' ),
-						$max_free
-					),
-					'limit_reached' => true,
-				), 403 );
-			}
-		}
 
 		$funnel = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}aime_funnels WHERE id = %d", $id ), ARRAY_A );
 		if ( ! $funnel ) {

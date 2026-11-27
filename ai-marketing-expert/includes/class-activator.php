@@ -31,7 +31,15 @@ class Activator {
 			);
 		}
 
-		// Create database tables.
+		// Create core database tables first.
+		Database::migrate();
+
+		// Ensure active modules are initialized so their table creation hooks are registered.
+		if ( class_exists( __NAMESPACE__ . '\\Plugin' ) ) {
+			Plugin::instance()->init_active_modules();
+		}
+
+		// Run migrations again so all module tables registered via hooks are created.
 		Database::migrate();
 
 		// Set default options.
@@ -43,9 +51,6 @@ class Activator {
 
 		// Schedule cron events.
 		self::schedule_cron();
-
-		// Set activation flag for redirect.
-		set_transient( 'aime_activation_redirect', true, 30 );
 
 		// Flush rewrite rules.
 		flush_rewrite_rules();

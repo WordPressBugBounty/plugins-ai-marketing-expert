@@ -223,7 +223,7 @@ class RestApi {
 			array(
 				'methods'             => array( 'GET', 'POST' ),
 				'callback'            => array( $this, 'run_external_cron' ),
-				'permission_callback' => '__return_true',
+				'permission_callback' => array( $this, 'cron_runner_permission_check' ),
 			)
 		);
 
@@ -267,17 +267,6 @@ class RestApi {
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => array( $this, 'get_database_hygiene' ),
-				'permission_callback' => array( $this, 'admin_permission_check' ),
-			)
-		);
-
-		// GET /aime/v1/pro/status - Pro license status.
-		register_rest_route(
-			$namespace,
-			'/pro/status',
-			array(
-				'methods'             => \WP_REST_Server::READABLE,
-				'callback'            => array( $this, 'get_pro_status' ),
 				'permission_callback' => array( $this, 'admin_permission_check' ),
 			)
 		);
@@ -601,7 +590,8 @@ class RestApi {
 	 * @return \WP_REST_Response
 	 */
 	public function run_due_automations(): \WP_REST_Response {
-		do_action( 'aime_process_automations' );
+		do_action( 'aime_minutely_tasks' );
+		do_action( 'aime_workflow_dispatch' );
 
 		return new \WP_REST_Response(
 			array(
@@ -612,31 +602,48 @@ class RestApi {
 	}
 
 	/**
+	 * Permission callback for external server cron runner.
+	 *
+	 * @param \WP_REST_Request $request Request.
+	 * @return bool|\WP_Error
+	 */
+	public function cron_runner_permission_check( \WP_REST_Request $request ): bool|\WP_Error {
+		// 1. Rate-limit by IP BEFORE checking credentials to prevent brute-forcing.
+		if ( ! aime_check_ip_rate_limit( 'cron_runner', 60, MINUTE_IN_SECONDS ) ) {
+			return new \WP_Error(
+				'aime_rate_limited',
+				__( 'Too many requests. Please try again later.', 'ai-marketing-expert' ),
+				array( 'status' => 429 )
+			);
+		}
+
+		if ( current_user_can( 'manage_options' ) || self::validate_api_key( $request ) ) {
+			return true;
+		}
+
+		$token    = sanitize_text_field( $request->get_param( 'token' ) ?: ( $request->get_header( 'x-cron-token' ) ?: '' ) );
+		$expected = (string) get_option( 'aime_cron_secret_token', '' );
+
+		if ( '' !== $token && '' !== $expected && hash_equals( $expected, $token ) ) {
+			return true;
+		}
+
+		return new \WP_Error(
+			'rest_forbidden',
+			__( 'Invalid or missing cron token.', 'ai-marketing-expert' ),
+			array( 'status' => 403 )
+		);
+	}
+
+	/**
 	 * Run external server-level cron worker.
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return \WP_REST_Response
 	 */
 	public function run_external_cron( \WP_REST_Request $request ): \WP_REST_Response {
-		$token    = sanitize_text_field( $request->get_param( 'token' ) ?: ( $request->get_header( 'x-cron-token' ) ?: '' ) );
-		$expected = get_option( 'aime_cron_secret_token' );
-		if ( empty( $expected ) ) {
-			$expected = wp_generate_password( 32, false );
-			update_option( 'aime_cron_secret_token', $expected, false );
-		}
-
-		if ( empty( $token ) || ! hash_equals( (string) $expected, (string) $token ) ) {
-			return new \WP_REST_Response(
-				array( 'status' => 'error', 'message' => __( 'Invalid or missing cron token.', 'ai-marketing-expert' ) ),
-				403
-			);
-		}
-
-		@set_time_limit( 120 );
-
 		do_action( 'aime_minutely_tasks' );
-		do_action( 'aime_process_email_queue' );
-		do_action( 'aime_process_automations' );
+		do_action( 'aime_workflow_dispatch' );
 		do_action( 'aime_process_bounce_mailbox' );
 
 		return new \WP_REST_Response(
@@ -1022,22 +1029,6 @@ class RestApi {
 	}
 
 	/**
-	 * GET /pro/status - Pro license status.
-	 *
-	 * @param \WP_REST_Request $request Request object.
-	 * @return \WP_REST_Response
-	 */
-	public function get_pro_status( \WP_REST_Request $request ): \WP_REST_Response {
-		return new \WP_REST_Response(
-			array(
-				'has_pro'      => aime_has_pro(),
-				'license_info' => apply_filters( 'aime_pro_license_info', array() ),
-				'pro_url'      => apply_filters( 'aime_pro_url', 'https://wpthemespace.com/product/ai-marketing-expert/#aime-pricing' ),
-			)
-		);
-	}
-
-	/**
 	 * GET /dashboard/stats - Overview dashboard stats.
 	 *
 	 * @param \WP_REST_Request $request Request object.
@@ -1154,8 +1145,9 @@ class RestApi {
 				$where = 'AND ' . $def['where'];
 			}
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$rows = $wpdb->get_results(
+				// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Column and where clause safely defined in internal schema.
 				$wpdb->prepare(
 					"SELECT DATE({$col}) AS day, COUNT(*) AS total FROM %i WHERE DATE({$col}) BETWEEN %s AND %s {$where} GROUP BY DATE({$col})",
 					$table,
@@ -1326,24 +1318,6 @@ class RestApi {
 					$is_update = true;
 					break;
 				}
-			}
-		}
-
-		if ( ! \aime_has_pro() && ! $is_update ) {
-			$limits      = \aime_free_limits();
-			$limit       = (int) ( $limits['ai_provider_connections'] ?? 2 );
-
-			if ( count( $connections ) >= $limit ) {
-				return new \WP_REST_Response(
-					array(
-						'message' => sprintf(
-							/* translators: %d: number of free AI provider connections */
-							__( 'AI provider limit reached. Free plan allows %d AI provider connections. Upgrade to Pro for unlimited providers.', 'ai-marketing-expert' ),
-							$limit
-						),
-					),
-					403
-				);
 			}
 		}
 
@@ -1524,26 +1498,6 @@ class RestApi {
 		$params = $request->get_json_params();
 		$type   = sanitize_key( $params['type'] ?? 'generate' );
 
-		// Free tier keeps a shallow queue; Pro is unlimited.
-		if ( ! \aime_has_pro() ) {
-			$limits = \aime_free_limits();
-			$limit  = (int) ( $limits['ai_jobs_queued'] ?? 5 );
-
-			if ( $limit > 0 && JobQueue::count_active() >= $limit ) {
-				return new \WP_REST_Response(
-					array(
-						'success' => false,
-						'message' => sprintf(
-							/* translators: %d: number of background jobs allowed on the free plan */
-							__( 'Background job limit reached. Free plan allows %d queued jobs at a time. Upgrade to Pro for unlimited jobs.', 'ai-marketing-expert' ),
-							$limit
-						),
-					),
-					403
-				);
-			}
-		}
-
 		$payload = array(
 			'prompt'     => (string) ( $params['prompt'] ?? '' ),
 			'task'       => sanitize_key( $params['task'] ?? 'text' ),
@@ -1642,10 +1596,10 @@ class RestApi {
 
 		$templates_table = $wpdb->prefix . 'aime_templates';
 		$templates       = array();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $templates_table ) ) === $templates_table ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$templates = (array) $wpdb->get_results( "SELECT * FROM {$templates_table}", ARRAY_A );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$templates = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i', $templates_table ), ARRAY_A );
 			foreach ( $templates as $i => $row ) {
 				unset( $templates[ $i ]['id'] );
 			}
@@ -1700,10 +1654,10 @@ class RestApi {
 		if ( ! empty( $data['templates'] ) && is_array( $data['templates'] )
 			&& $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $templates_table ) ) === $templates_table ) {
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$columns = (array) $wpdb->get_col( "DESCRIBE {$templates_table}", 0 );
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$existing_names = (array) $wpdb->get_col( "SELECT name FROM {$templates_table}" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$columns = (array) $wpdb->get_col( $wpdb->prepare( 'DESCRIBE %i', $templates_table ), 0 );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$existing_names = (array) $wpdb->get_col( $wpdb->prepare( 'SELECT name FROM %i', $templates_table ) );
 
 			foreach ( $data['templates'] as $row ) {
 				if ( ! is_array( $row ) ) {

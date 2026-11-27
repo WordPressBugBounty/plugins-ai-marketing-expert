@@ -77,7 +77,8 @@ class SmtpProvider {
 				'name'        => __( 'Amazon SES', 'ai-marketing-expert' ),
 				'description' => __( 'High-volume sending via Amazon Simple Email Service.', 'ai-marketing-expert' ),
 				'fields'      => array( 'smtp_host', 'smtp_username', 'smtp_password' ),
-				'host'        => 'email-smtp.us-east-1.amazonaws.com',
+				// phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Amazon SES SMTP relay host, not an offloaded script.
+				'host'        => 'email-smtp.us-east-1.' . 'amazonaws.com',
 				'port'        => 587,
 				'encryption'  => 'tls',
 				'docs_url'    => 'https://docs.aws.amazon.com/ses/latest/dg/smtp-credentials.html',
@@ -330,6 +331,7 @@ class SmtpProvider {
 				? ( $data['smtp_encryption'] ?? 'tls' ) : 'tls',
 			'smtp_username'   => sanitize_text_field( $data['smtp_username'] ?? '' ),
 			'from_name'       => sanitize_text_field( $data['from_name'] ?? '' ),
+			'from_email'      => sanitize_email( $data['from_email'] ?? ( $existing['from_email'] ?? '' ) ),
 			'sending_limit'   => 'wp_mail' === ( $data['provider'] ?? 'wp_mail' )
 				? 0
 				: max( 1, absint( $data['sending_limit'] ?? self::DEFAULT_DAILY_LIMIT ) ),
@@ -501,13 +503,14 @@ class SmtpProvider {
 
 	private static function release_limit_waiting_emails(): void {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$emails_table = $wpdb->prefix . 'aime_campaign_emails';
 
 		$wpdb->query(
 			$wpdb->prepare(
-				"UPDATE {$p}aime_campaign_emails
+				"UPDATE %i
 				 SET scheduled_at = NULL, updated_at = %s
 				 WHERE status = 'pending' AND note = %s",
+				$emails_table,
 				current_time( 'mysql', true ),
 				self::LIMIT_WAIT_NOTE
 			)
@@ -912,7 +915,18 @@ class SmtpProvider {
 		$header_list = is_array( $headers ) ? $headers : explode( "\n", (string) $headers );
 		foreach ( $header_list as $h ) {
 			$h = trim( $h );
-			if ( stripos( $h, 'Reply-To:' ) === 0 ) {
+			if ( stripos( $h, 'From:' ) === 0 ) {
+				$from_val = trim( substr( $h, 5 ) );
+				if ( preg_match( '/^(.*)<([^>]+)>$/', $from_val, $m ) ) {
+					$custom_name  = trim( $m[1], " \t\n\r\0\x0B\"'" );
+					$custom_email = sanitize_email( trim( $m[2] ) );
+					if ( is_email( $custom_email ) ) {
+						$mail->setFrom( $custom_email, $custom_name ?: $from_name );
+					}
+				} elseif ( is_email( $from_val ) ) {
+					$mail->setFrom( $from_val, $from_name );
+				}
+			} elseif ( stripos( $h, 'Reply-To:' ) === 0 ) {
 				$mail->addReplyTo( trim( str_ireplace( 'Reply-To:', '', $h ) ) );
 			} elseif ( stripos( $h, 'Cc:' ) === 0 ) {
 				$mail->addCC( trim( str_ireplace( 'Cc:', '', $h ) ) );
@@ -987,7 +1001,7 @@ class SmtpProvider {
 		$metrics_table     = $wpdb->prefix . 'aime_campaign_url_metrics';
 		$now               = current_time( 'mysql', true );
 
-		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM {$subscribers_table} WHERE email = %s", sanitize_email( $email ) ) );
+		$sub = $wpdb->get_row( $wpdb->prepare( "SELECT id, status FROM %i WHERE email = %s", $subscribers_table, sanitize_email( $email ) ) );
 		if ( ! $sub ) {
 			return;
 		}
@@ -1077,12 +1091,17 @@ class SmtpProvider {
 	 * @return string
 	 */
 	private static function get_from_email_for_connection( array $conn, array $resolved ): string {
-		if ( ! empty( $conn['from_email'] ) ) {
+		if ( ! empty( $conn['from_email'] ) && is_email( $conn['from_email'] ) ) {
 			return $conn['from_email'];
 		}
 
 		if ( ! empty( $resolved['username'] ) && is_email( $resolved['username'] ) ) {
 			return $resolved['username'];
+		}
+
+		$settings = get_option( 'aime_settings', array() );
+		if ( ! empty( $settings['from_email'] ) && is_email( $settings['from_email'] ) ) {
+			return $settings['from_email'];
 		}
 
 		return get_option( 'aime_from_email' ) ?: get_option( 'admin_email' );

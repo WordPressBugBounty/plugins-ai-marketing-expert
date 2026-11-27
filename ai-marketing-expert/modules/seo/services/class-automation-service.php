@@ -740,10 +740,11 @@ class AutomationService {
 		$offset   = ( $page - 1 ) * $per_page;
 
 		if ( $task_type ) {
-			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE task_type = %s", $task_type ) );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE task_type = %s", $table, $task_type ) );
 			$items = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT * FROM {$table} WHERE task_type = %s ORDER BY created_at DESC LIMIT %d OFFSET %d",
+					"SELECT * FROM %i WHERE task_type = %s ORDER BY created_at DESC LIMIT %d OFFSET %d",
+					$table,
 					$task_type,
 					$per_page,
 					$offset
@@ -751,11 +752,11 @@ class AutomationService {
 				ARRAY_A
 			);
 		} else {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $table ) );
 			$items = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT * FROM {$table} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+					"SELECT * FROM %i ORDER BY created_at DESC LIMIT %d OFFSET %d",
+					$table,
 					$per_page,
 					$offset
 				),
@@ -785,7 +786,7 @@ class AutomationService {
 			return false;
 		}
 
-		$wpdb->query( "TRUNCATE TABLE {$table}" );
+		$wpdb->query( $wpdb->prepare( "TRUNCATE TABLE %i", $table ) );
 		return true;
 	}
 

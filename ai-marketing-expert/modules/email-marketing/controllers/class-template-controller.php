@@ -20,7 +20,7 @@ class TemplateController {
 		$this->maybe_sync_default_templates();
 
 		global $wpdb;
-		$p        = $wpdb->prefix;
+		$table    = $wpdb->prefix . 'aime_templates';
 		$per_page = absint( $request->get_param( 'per_page' ) ?: 20 );
 		$page     = absint( $request->get_param( 'page' ) ?: 1 );
 		$offset   = ( $page - 1 ) * $per_page;
@@ -46,17 +46,18 @@ class TemplateController {
 		$params[]     = $offset;
 
 		$total = (int) ( empty( $count_params )
-			? $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_templates WHERE {$where_sql}" )
-			: $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_templates WHERE {$where_sql}", ...$count_params ) ) ); // phpcs:ignore
+			? $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", $table ) )
+			: $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE {$where_sql}", $table, ...$count_params ) ) );
 
 		// Defaults first (oldest id first, so the built-in order is stable), then
 		// custom templates newest first. Written without unary minus: `-id` on a
 		// bigint unsigned column can raise ER_DATA_OUT_OF_RANGE, which would blank
 		// the whole Templates screen.
 		$items = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_templates WHERE {$where_sql} ORDER BY is_default DESC, CASE WHEN is_default = 1 THEN id END ASC, id DESC LIMIT %d OFFSET %d",
+			"SELECT * FROM %i WHERE {$where_sql} ORDER BY is_default DESC, CASE WHEN is_default = 1 THEN id END ASC, id DESC LIMIT %d OFFSET %d",
+			$table,
 			...$params
-		) ); // phpcs:ignore
+		) );
 		$items = array_map( array( $this, 'normalize_template_content' ), $items );
 
 		return new \WP_REST_Response( array(
@@ -174,12 +175,12 @@ class TemplateController {
 
 		try {
 			if ( $force ) {
-				$wpdb->query( "DELETE FROM {$p}aime_templates WHERE is_default = 1" ); // phpcs:ignore
+				$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE is_default = 1', $p . 'aime_templates' ) );
 			}
 
 			// Insert only the defaults that are missing, so a repeated run can
 			// never duplicate a template that already exists.
-			$existing = $wpdb->get_col( "SELECT name FROM {$p}aime_templates WHERE is_default = 1" ); // phpcs:ignore
+			$existing = $wpdb->get_col( $wpdb->prepare( 'SELECT name FROM %i WHERE is_default = 1', $p . 'aime_templates' ) );
 			$existing = array_map( 'strval', is_array( $existing ) ? $existing : array() );
 
 			$defaults = $this->get_default_templates();
@@ -206,15 +207,20 @@ class TemplateController {
 	 */
 	private function dedupe_default_templates(): void {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$p               = $wpdb->prefix;
+		$templates_table = $p . 'aime_templates';
 
-		$wpdb->query( // phpcs:ignore
-			"DELETE dup FROM {$p}aime_templates dup
-			 INNER JOIN {$p}aime_templates keep
-			 ON dup.name = keep.name
-			 AND dup.is_default = 1
-			 AND keep.is_default = 1
-			 AND dup.id > keep.id"
+		$wpdb->query(
+			$wpdb->prepare(
+				'DELETE dup FROM %i dup
+				 INNER JOIN %i keep
+				 ON dup.name = keep.name
+				 AND dup.is_default = 1
+				 AND keep.is_default = 1
+				 AND dup.id > keep.id',
+				$templates_table,
+				$templates_table
+			)
 		);
 	}
 
@@ -292,12 +298,9 @@ class TemplateController {
 				'content'         => $this->get_notification_alert_template_content(),
 			),
 
-			/*
-			 * ── PRO TEMPLATES (7) ─────────────────────────────
-			 */
 			array(
 				'name'            => __( 'Product Launch', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Stylish product launch template with hero image area and dual CTA.', 'ai-marketing-expert' ),
+				'description'     => __( 'Stylish product launch template with hero image area and dual CTA.', 'ai-marketing-expert' ),
 				'category'        => 'promotional',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -306,7 +309,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Event Invitation', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Elegant event/webinar invitation with date and RSVP button.', 'ai-marketing-expert' ),
+				'description'     => __( 'Elegant event/webinar invitation with date and RSVP button.', 'ai-marketing-expert' ),
 				'category'        => 'event',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -315,7 +318,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Re-engagement', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Win back inactive subscribers with a personal touch.', 'ai-marketing-expert' ),
+				'description'     => __( 'Win back inactive subscribers with a personal touch.', 'ai-marketing-expert' ),
 				'category'        => 'followup',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -324,7 +327,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Feedback Request', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Ask for customer feedback or reviews after purchase.', 'ai-marketing-expert' ),
+				'description'     => __( 'Ask for customer feedback or reviews after purchase.', 'ai-marketing-expert' ),
 				'category'        => 'followup',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -333,7 +336,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Seasonal Sale', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Bold seasonal / holiday sale template with countdown feel.', 'ai-marketing-expert' ),
+				'description'     => __( 'Bold seasonal / holiday sale template with countdown feel.', 'ai-marketing-expert' ),
 				'category'        => 'promotional',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -342,7 +345,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Digest / Roundup', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Weekly/monthly content digest with multi-article layout.', 'ai-marketing-expert' ),
+				'description'     => __( 'Weekly/monthly content digest with multi-article layout.', 'ai-marketing-expert' ),
 				'category'        => 'newsletter',
 				'type'            => 'html',
 				'design_template' => 'simple',
@@ -351,7 +354,7 @@ class TemplateController {
 			),
 			array(
 				'name'            => __( 'Minimal Dark', 'ai-marketing-expert' ),
-				'description'     => __( 'PRO — Sleek dark-mode email for modern brands.', 'ai-marketing-expert' ),
+				'description'     => __( 'Sleek dark-mode email for modern brands.', 'ai-marketing-expert' ),
 				'category'        => 'general',
 				'type'            => 'html',
 				'design_template' => 'card',
@@ -1084,7 +1087,7 @@ HTML;
 		$this->dedupe_default_templates();
 
 		$table_name = "{$wpdb->prefix}aime_templates";
-		$templates  = $wpdb->get_results( "SELECT id, name FROM {$table_name} WHERE is_default = 1" ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+		$templates  = $wpdb->get_results( $wpdb->prepare( 'SELECT id, name FROM %i WHERE is_default = 1', $table_name ) );
 
 		foreach ( $templates as $template ) {
 			$content = $this->get_default_template_content_by_name( (string) $template->name );

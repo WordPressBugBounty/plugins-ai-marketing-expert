@@ -145,7 +145,9 @@ class CartTracker {
 			$charset_collate = $wpdb->get_charset_collate();
 		}
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		$table = self::get_table_name();
 
@@ -281,14 +283,15 @@ class CartTracker {
 		$cart_total  = (float) $cart->get_total( 'edit' );
 		$items_count = (int) $cart->get_cart_contents_count();
 		$currency    = get_woocommerce_currency();
-		$ip_address  = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ?? '' ) );
+		$ip_address  = ''; // Privacy compliance (Guideline 7): do not store visitor IP addresses.
 
 		global $wpdb;
 		$table = self::get_table_name();
 
 		// Check if active record exists for this token.
 		$existing = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id, email, customer_name, recovery_token, status FROM {$table} WHERE cart_token = %s ORDER BY id DESC LIMIT 1",
+			'SELECT id, email, customer_name, recovery_token, status FROM %i WHERE cart_token = %s ORDER BY id DESC LIMIT 1',
+			$table,
 			$cart_token
 		) );
 
@@ -355,9 +358,16 @@ class CartTracker {
 			return;
 		}
 
+		// Only load guest checkout recovery script if explicitly enabled in settings.
+		$settings = get_option( 'aime_settings', array() );
+		if ( empty( $settings['enable_guest_cart_capture'] ) ) {
+			return;
+		}
+
 		$data = array(
-			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
-			'nonce'   => wp_create_nonce( self::NONCE_ACTION ),
+			'ajaxUrl'      => admin_url( 'admin-ajax.php' ),
+			'nonce'        => wp_create_nonce( self::NONCE_ACTION ),
+			'consentLabel' => __( 'Save my cart and send me a recovery link if I do not complete checkout.', 'ai-marketing-expert' ),
 		);
 
 		$script = "
@@ -368,12 +378,26 @@ class CartTracker {
 					|| document.querySelector('input[type=\"email\"]')
 					|| document.querySelector('input[autocomplete=\"email\"]');
 				if (!emailInput) return;
-				
+
+				var consentId = 'aime-cart-recovery-consent';
+				var consentBox = document.getElementById(consentId);
+				if (!consentBox && emailInput.parentNode) {
+					var wrapper = document.createElement('label');
+					wrapper.style.cssText = 'display:flex;align-items:center;gap:6px;margin-top:6px;font-size:12px;font-weight:normal;cursor:pointer;';
+					consentBox = document.createElement('input');
+					consentBox.type = 'checkbox';
+					consentBox.id = consentId;
+					wrapper.appendChild(consentBox);
+					wrapper.appendChild(document.createTextNode('" . esc_js( $data['consentLabel'] ) . "'));
+					emailInput.parentNode.appendChild(wrapper);
+				}
+
 				var lastSent = '';
 				function sendData() {
+					if (!consentBox || !consentBox.checked) return;
 					var email = (emailInput.value || '').trim();
 					if (!email || email === lastSent || !email.includes('@')) return;
-					
+
 					var firstNameInput = document.getElementById('billing_first_name')
 						|| document.querySelector('input[name=\"billing_first_name\"]')
 						|| document.querySelector('input[autocomplete=\"given-name\"]')
@@ -385,35 +409,34 @@ class CartTracker {
 					var phoneInput = document.getElementById('billing_phone')
 						|| document.querySelector('input[name=\"billing_phone\"]')
 						|| document.querySelector('input[autocomplete=\"tel\"]');
-					
+
 					var name = ((firstNameInput ? firstNameInput.value : '') + ' ' + (lastNameInput ? lastNameInput.value : '')).trim();
 					var phone = phoneInput ? phoneInput.value : '';
-					
+
 					lastSent = email;
-					
+
 					var formData = new URLSearchParams();
 					formData.append('action', 'aime_capture_guest_cart');
 					formData.append('nonce', '" . esc_js( $data['nonce'] ) . "');
+					formData.append('consent', '1');
 					formData.append('email', email);
 					formData.append('name', name);
 					formData.append('phone', phone);
-					
+
 					fetch('" . esc_url( $data['ajaxUrl'] ) . "', {
 						method: 'POST',
 						headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
 						body: formData
 					}).catch(function(err) { /* silent */ });
 				}
-				
+
+				if (consentBox) {
+					consentBox.addEventListener('change', sendData);
+				}
 				emailInput.addEventListener('blur', sendData);
 				emailInput.addEventListener('change', sendData);
-				var debounceTimer = null;
-				emailInput.addEventListener('input', function() {
-					clearTimeout(debounceTimer);
-					debounceTimer = setTimeout(sendData, 2000);
-				});
 			}
-			
+
 			if (document.readyState === 'loading') {
 				document.addEventListener('DOMContentLoaded', captureGuestEmail);
 			} else {
@@ -434,13 +457,17 @@ class CartTracker {
 	public function ajax_capture_guest_cart(): void {
 		check_ajax_referer( self::NONCE_ACTION, 'nonce' );
 
+		if ( empty( $_POST['consent'] ) || '1' !== sanitize_text_field( wp_unslash( $_POST['consent'] ) ) ) {
+			wp_send_json_error( array( 'message' => __( 'Visitor opt-in consent is required.', 'ai-marketing-expert' ) ), 403 );
+		}
+
 		if ( function_exists( 'wc_load_cart' ) && function_exists( 'WC' ) && ! WC()->cart ) {
 			wc_load_cart();
 		}
 
 		$email = isset( $_POST['email'] ) ? sanitize_email( wp_unslash( $_POST['email'] ) ) : '';
 		if ( ! is_email( $email ) ) {
-			wp_send_json_error( array( 'message' => 'Invalid email' ), 400 );
+			wp_send_json_error( array( 'message' => __( 'Invalid email', 'ai-marketing-expert' ) ), 400 );
 		}
 
 		$name  = isset( $_POST['name'] ) ? sanitize_text_field( wp_unslash( $_POST['name'] ) ) : '';
@@ -451,7 +478,8 @@ class CartTracker {
 		$table = self::get_table_name();
 
 		$existing_id = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$table} WHERE cart_token = %s AND status = %s ORDER BY id DESC LIMIT 1",
+			'SELECT id FROM %i WHERE cart_token = %s AND status = %s ORDER BY id DESC LIMIT 1',
+			$table,
 			$cart_token,
 			self::STATUS_IN_PROGRESS
 		) );
@@ -460,7 +488,8 @@ class CartTracker {
 			// In case cart row wasn't recorded yet (e.g. direct Buy Now redirect), record it now from active session.
 			$this->on_cart_updated();
 			$existing_id = $wpdb->get_var( $wpdb->prepare(
-				"SELECT id FROM {$table} WHERE cart_token = %s AND status = %s ORDER BY id DESC LIMIT 1",
+				'SELECT id FROM %i WHERE cart_token = %s AND status = %s ORDER BY id DESC LIMIT 1',
+				$table,
 				$cart_token,
 				self::STATUS_IN_PROGRESS
 			) );
@@ -501,7 +530,8 @@ class CartTracker {
 
 		// Only carts with captured email and status = in_progress are eligible for recovery workflows.
 		$abandoned_rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$table} WHERE status = %s AND email != '' AND updated_at < %s LIMIT 50",
+			'SELECT * FROM %i WHERE status = %s AND email != "" AND updated_at < %s LIMIT 50',
+			$table,
 			self::STATUS_IN_PROGRESS,
 			$cutoff_time
 		) );
@@ -513,17 +543,21 @@ class CartTracker {
 		$now = current_time( 'mysql', true );
 
 		foreach ( $abandoned_rows as $row ) {
-			// Update status to abandoned.
-			$wpdb->update(
-				$table,
-				array(
-					'status'       => self::STATUS_ABANDONED,
-					'abandoned_at' => $now,
-				),
-				array( 'id' => $row->id ),
-				array( '%s', '%s' ),
-				array( '%d' )
+			// Atomic claim: only proceed if this process transitioned status from in_progress to abandoned.
+			$claimed = $wpdb->query(
+				$wpdb->prepare(
+					'UPDATE %i SET status = %s, abandoned_at = %s WHERE id = %d AND status = %s',
+					$table,
+					self::STATUS_ABANDONED,
+					$now,
+					(int) $row->id,
+					self::STATUS_IN_PROGRESS
+				)
 			);
+
+			if ( 1 !== (int) $claimed ) {
+				continue;
+			}
 
 			$cart_items = json_decode( (string) $row->cart_contents, true );
 			$cart_items = is_array( $cart_items ) ? $cart_items : array();
@@ -632,7 +666,8 @@ class CartTracker {
 
 		// Find most recent cart for this user/token/email.
 		$cart_id = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$table} WHERE (cart_token = %s OR email = %s) AND status IN (%s, %s) ORDER BY id DESC LIMIT 1",
+			'SELECT id FROM %i WHERE (cart_token = %s OR email = %s) AND status IN (%s, %s) ORDER BY id DESC LIMIT 1',
+			$table,
 			$cart_token,
 			$email,
 			self::STATUS_IN_PROGRESS,
@@ -655,7 +690,7 @@ class CartTracker {
 	}
 
 	/**
-	 * Generate 1-Click Cart Restoration Deep-Link URL.
+	 * Generate 1-Click Cart Restoration Deep-Link URL signed with HMAC.
 	 *
 	 * @param string $recovery_token Unique cart token.
 	 * @param array  $extra_args     Optional extra query args (e.g. qty=1, item_id=123).
@@ -663,48 +698,50 @@ class CartTracker {
 	 */
 	public function get_recovery_url( string $recovery_token, array $extra_args = array() ): string {
 		$cart_url = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : site_url( '/cart/' );
-		$args     = array_merge(
-			array(
-				'aime_restore_cart' => sanitize_text_field( $recovery_token ),
-			),
-			$extra_args
+		$token    = sanitize_text_field( $recovery_token );
+		$item_id  = absint( $extra_args['item_id'] ?? ( $extra_args['product_id'] ?? 0 ) );
+		$qty      = absint( $extra_args['qty'] ?? 0 );
+
+		$sig  = hash_hmac( 'sha256', $token . '|' . $item_id . '|' . $qty, wp_salt( 'nonce' ) );
+		$args = array(
+			'aime_restore_cart' => $token,
+			'aime_sig'          => $sig,
 		);
+		if ( $item_id > 0 ) {
+			$args['item_id'] = $item_id;
+		}
+		if ( $qty > 0 ) {
+			$args['qty'] = $qty;
+		}
 		return add_query_arg( $args, $cart_url );
 	}
 
 	/**
-	 * Handle 1-Click Cart Restoration when customer visits the recovery link.
-	 * Supports full cart restore, single-quantity purchase (?qty=1), and
-	 * single-item purchase (?item_id=PRODUCT_ID).
+	 * Retrieve and validate a saved abandoned cart by token.
+	 *
+	 * @param string $token Recovery token.
+	 * @return object|null Cart DB row if valid and not expired, null otherwise.
 	 */
-	public function handle_cart_restore_redirect(): void {
-		if ( ! isset( $_GET['aime_restore_cart'] ) || empty( $_GET['aime_restore_cart'] ) ) {
-			return;
-		}
-
-		$token = sanitize_text_field( wp_unslash( $_GET['aime_restore_cart'] ) );
-		if ( ! preg_match( '/^[a-zA-Z0-9_-]{16,64}$/', $token ) ) {
-			return;
-		}
-
+	private function get_valid_recovery_cart( string $token ) {
 		global $wpdb;
 		$table = self::get_table_name();
 
-		$cart_row = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$table} WHERE recovery_token = %s LIMIT 1",
-			$token
-		) );
+		$cart_row = $wpdb->get_row(
+			$wpdb->prepare(
+				'SELECT * FROM %i WHERE recovery_token = %s LIMIT 1',
+				$table,
+				$token
+			)
+		);
 
 		if ( ! $cart_row || empty( $cart_row->cart_contents ) ) {
-			return;
+			return null;
 		}
 
-		// Check token expiration (default 14 days, filterable via aime_cart_recovery_token_ttl_days).
 		$ttl_days = (int) apply_filters( 'aime_cart_recovery_token_ttl_days', 14 );
 		if ( $ttl_days > 0 && ! empty( $cart_row->created_at ) ) {
 			$created_timestamp = strtotime( (string) $cart_row->created_at . ' UTC' );
 			if ( $created_timestamp && ( time() - $created_timestamp ) > ( $ttl_days * DAY_IN_SECONDS ) ) {
-				// Mark cart as expired if not already recovered.
 				if ( self::STATUS_RECOVERED !== $cart_row->status ) {
 					$wpdb->update(
 						$table,
@@ -712,18 +749,34 @@ class CartTracker {
 							'status'     => self::STATUS_EXPIRED,
 							'updated_at' => current_time( 'mysql', true ),
 						),
-						array( 'id' => (int) $cart_row->id )
+						array( 'id' => (int) $cart_row->id ),
+						array( '%s', '%s' ),
+						array( '%d' )
 					);
 				}
-
-				if ( function_exists( 'wc_add_notice' ) ) {
-					wc_add_notice( __( 'Your saved cart link has expired, but you can continue shopping our latest collections below.', 'ai-marketing-expert' ), 'notice' );
-				}
-
-				$shop_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url();
-				wp_safe_redirect( $shop_url );
-				exit;
+				return null;
 			}
+		}
+
+		return $cart_row;
+	}
+
+	/**
+	 * Mutate the WooCommerce cart and redirect to checkout after POST verification.
+	 *
+	 * @param string $token          Recovery token.
+	 * @param int    $filter_item_id Filter item ID.
+	 * @param int    $override_qty   Override quantity.
+	 */
+	private function execute_cart_restore( string $token, int $filter_item_id, int $override_qty ): void {
+		$cart_row = $this->get_valid_recovery_cart( $token );
+		if ( ! $cart_row ) {
+			if ( function_exists( 'wc_add_notice' ) ) {
+				wc_add_notice( __( 'Your saved cart link has expired, but you can continue shopping our latest collections below.', 'ai-marketing-expert' ), 'notice' );
+			}
+			$shop_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url();
+			wp_safe_redirect( $shop_url );
+			exit;
 		}
 
 		$items = json_decode( (string) $cart_row->cart_contents, true );
@@ -734,12 +787,6 @@ class CartTracker {
 		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
 			return;
 		}
-
-		// Optional item filter: if item_id (product or variation ID) is passed, restore only that specific item.
-		$filter_item_id = isset( $_GET['item_id'] ) ? absint( $_GET['item_id'] ) : ( isset( $_GET['product_id'] ) ? absint( $_GET['product_id'] ) : 0 );
-
-		// Optional quantity override: if qty is specified (e.g. qty=1), override quantity.
-		$override_qty = isset( $_GET['qty'] ) ? max( 1, absint( $_GET['qty'] ) ) : 0;
 
 		// Empty current cart to prevent duplicate items.
 		WC()->cart->empty_cart();
@@ -783,5 +830,133 @@ class CartTracker {
 		$checkout_url = function_exists( 'wc_get_checkout_url' ) ? wc_get_checkout_url() : site_url( '/checkout/' );
 		wp_safe_redirect( $checkout_url );
 		exit;
+	}
+
+	/**
+	 * Handle Cart Restoration via signed recovery link + nonce-protected POST confirmation.
+	 * Prevents Login/Cart CSRF and unconfirmed cart overwrites.
+	 */
+	public function handle_cart_restore_redirect(): void {
+		// 1. Handle nonce-verified POST confirmation (actually mutates the WooCommerce cart).
+		if ( isset( $_POST['aime_confirm_restore_token'] ) ) {
+			$token = sanitize_text_field( wp_unslash( $_POST['aime_confirm_restore_token'] ) );
+			$nonce = isset( $_POST['aime_restore_nonce'] ) ? sanitize_text_field( wp_unslash( $_POST['aime_restore_nonce'] ) ) : '';
+
+			if ( ! preg_match( '/^[a-zA-Z0-9_-]{16,64}$/', $token ) || ! wp_verify_nonce( $nonce, 'aime_confirm_restore_cart_' . $token ) ) {
+				wp_die(
+					esc_html__( 'Security verification failed. Please open your cart recovery link again.', 'ai-marketing-expert' ),
+					esc_html__( 'Invalid Request', 'ai-marketing-expert' ),
+					array( 'response' => 403 )
+				);
+			}
+
+			$filter_item_id = isset( $_POST['aime_item_id'] ) ? absint( $_POST['aime_item_id'] ) : 0;
+			$override_qty   = isset( $_POST['aime_qty'] ) ? absint( $_POST['aime_qty'] ) : 0;
+			$sig            = isset( $_POST['aime_sig'] ) ? sanitize_text_field( wp_unslash( $_POST['aime_sig'] ) ) : '';
+			$expected_sig   = hash_hmac( 'sha256', $token . '|' . $filter_item_id . '|' . $override_qty, wp_salt( 'nonce' ) );
+
+			if ( ! hash_equals( $expected_sig, $sig ) ) {
+				wp_die(
+					esc_html__( 'Invalid cart recovery signature.', 'ai-marketing-expert' ),
+					esc_html__( 'Invalid Request', 'ai-marketing-expert' ),
+					array( 'response' => 403 )
+				);
+			}
+
+			$this->execute_cart_restore( $token, $filter_item_id, $override_qty );
+			return;
+		}
+
+		// 2. Handle initial GET landing from recovery email — read-only, displays nonce-protected confirmation form.
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only GET step; cart mutation requires nonce-verified POST above.
+		if ( empty( $_GET['aime_restore_cart'] ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only GET step; verified via HMAC + POST nonce before mutation.
+		$token = sanitize_text_field( wp_unslash( $_GET['aime_restore_cart'] ) );
+		if ( ! preg_match( '/^[a-zA-Z0-9_-]{16,64}$/', $token ) ) {
+			return;
+		}
+
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$filter_item_id = isset( $_GET['item_id'] ) ? absint( $_GET['item_id'] ) : ( isset( $_GET['product_id'] ) ? absint( $_GET['product_id'] ) : 0 );
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$override_qty = isset( $_GET['qty'] ) ? absint( $_GET['qty'] ) : 0;
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$sig          = isset( $_GET['aime_sig'] ) ? sanitize_text_field( wp_unslash( $_GET['aime_sig'] ) ) : '';
+		$expected_sig = hash_hmac( 'sha256', $token . '|' . $filter_item_id . '|' . $override_qty, wp_salt( 'nonce' ) );
+
+		if ( '' === $sig || ! hash_equals( $expected_sig, $sig ) ) {
+			return;
+		}
+
+		$cart_row = $this->get_valid_recovery_cart( $token );
+		if ( ! $cart_row ) {
+			if ( function_exists( 'wc_add_notice' ) ) {
+				wc_add_notice( __( 'Your saved cart link has expired, but you can continue shopping our latest collections below.', 'ai-marketing-expert' ), 'notice' );
+			}
+			$shop_url = function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url();
+			wp_safe_redirect( $shop_url );
+			exit;
+		}
+
+		$items = json_decode( (string) $cart_row->cart_contents, true );
+		if ( ! is_array( $items ) || empty( $items ) ) {
+			return;
+		}
+
+		// Build a safe, nonce-protected confirmation form so a GET link can never silently wipe another visitor's cart.
+		$item_list_html = '<ul style="text-align:left;margin:16px 0;padding-left:20px;">';
+		foreach ( $items as $item ) {
+			$p_id = absint( $item['product_id'] ?? 0 );
+			$v_id = absint( $item['variation_id'] ?? 0 );
+			if ( $filter_item_id > 0 && $p_id !== $filter_item_id && $v_id !== $filter_item_id ) {
+				continue;
+			}
+			$qty_label       = $override_qty > 0 ? $override_qty : max( 1, absint( $item['quantity'] ?? 1 ) );
+			$item_name       = ! empty( $item['name'] ) ? (string) $item['name'] : ( function_exists( 'get_the_title' ) ? get_the_title( $p_id ) : __( 'Product', 'ai-marketing-expert' ) );
+			$item_list_html .= '<li>' . esc_html( $item_name ) . ' &times; ' . (int) $qty_label . '</li>';
+		}
+		$item_list_html .= '</ul>';
+
+		$action_url  = function_exists( 'wc_get_cart_url' ) ? wc_get_cart_url() : home_url( '/' );
+		$nonce_field = wp_nonce_field( 'aime_confirm_restore_cart_' . $token, 'aime_restore_nonce', true, false );
+
+		$html  = '<div style="max-width:480px;margin:24px auto;font-family:-apple-system,BlinkMacSystemFont,sans-serif;">';
+		$html .= '<h2 style="margin-top:0;">' . esc_html__( 'Restore Your Saved Cart', 'ai-marketing-expert' ) . '</h2>';
+		$html .= '<p>' . esc_html__( 'Click below to restore these saved items into your cart and continue to checkout:', 'ai-marketing-expert' ) . '</p>';
+		$html .= $item_list_html;
+		$html .= '<form method="post" action="' . esc_url( $action_url ) . '">';
+		$html .= $nonce_field;
+		$html .= '<input type="hidden" name="aime_confirm_restore_token" value="' . esc_attr( $token ) . '" />';
+		$html .= '<input type="hidden" name="aime_sig" value="' . esc_attr( $sig ) . '" />';
+		$html .= '<input type="hidden" name="aime_item_id" value="' . (int) $filter_item_id . '" />';
+		$html .= '<input type="hidden" name="aime_qty" value="' . (int) $override_qty . '" />';
+		$html .= '<button type="submit" style="background:#2563eb;color:#fff;border:0;padding:12px 24px;border-radius:6px;font-size:15px;font-weight:600;cursor:pointer;">' . esc_html__( 'Restore Cart & Go to Checkout', 'ai-marketing-expert' ) . '</button>';
+		$html .= '</form></div>';
+
+		$allowed_html = array(
+			'div'    => array( 'style' => true ),
+			'h2'     => array( 'style' => true ),
+			'p'      => array( 'style' => true ),
+			'ul'     => array( 'style' => true ),
+			'li'     => array(),
+			'form'   => array(
+				'method' => true,
+				'action' => true,
+			),
+			'input'  => array(
+				'type'  => true,
+				'name'  => true,
+				'value' => true,
+			),
+			'button' => array(
+				'type'  => true,
+				'style' => true,
+			),
+		);
+
+		wp_die( wp_kses( $html, $allowed_html ), esc_html__( 'Restore Your Saved Cart', 'ai-marketing-expert' ), array( 'response' => 200 ) );
 	}
 }

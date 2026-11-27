@@ -35,20 +35,7 @@ class ArticleController {
 	}
 
 	private function scheduled_limit_reached( int $exclude_id = 0 ): bool {
-		if ( aime_has_pro() ) {
-			return false;
-		}
-
-		global $wpdb;
-		$limits = aime_free_limits();
-		$max    = (int) ( $limits['content_scheduled_posts'] ?? 3 );
-		$count  = (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$wpdb->prefix}aime_content_articles WHERE status = %s AND id != %d",
-			'scheduled',
-			$exclude_id
-		) );
-
-		return $count >= $max;
+		return false;
 	}
 
 	private static function build_cache_key( string $prefix, array $parts = array() ): string {
@@ -127,19 +114,18 @@ class ArticleController {
 		}
 
 		// Count.
-		$count_sql = "SELECT COUNT(*) FROM {$p}aime_content_articles {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$total = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
+		$articles_table = $p . 'aime_content_articles';
+		$count_sql      = "SELECT COUNT(*) FROM {$articles_table} {$where}";
+		$total          = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
 
 		// Fetch.
 		$query = "SELECT id, title, slug, status, topic, tone, word_count_target, actual_word_count, language, post_type,
-					seo_score, readability_score, wp_post_id, preset_id, is_pro, created_at, updated_at, scheduled_publish_at, published_at
-				  FROM {$p}aime_content_articles {$where}
+					seo_score, readability_score, wp_post_id, preset_id, created_at, updated_at, scheduled_publish_at, published_at
+				  FROM {$articles_table} {$where}
 				  ORDER BY created_at DESC LIMIT %d OFFSET %d";
 		$args[] = $per_page;
 		$args[] = $offset;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$items = $wpdb->get_results( $wpdb->prepare( $query, ...$args ) );
 
 		$response = array(
@@ -223,19 +209,6 @@ class ArticleController {
 	/* ── CREATE article ──────────────────────────────── */
 
 	public function store( \WP_REST_Request $request ): \WP_REST_Response {
-		// Check free limit.
-		if ( ! aime_has_pro() ) {
-			$monthly = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\ContentGeneratorModule::get_monthly_article_count();
-			$limits  = aime_free_limits();
-			$limit   = $limits['content_articles_per_month'] ?? 10;
-			if ( $monthly >= $limit ) {
-				return new \WP_REST_Response( array(
-					'message'    => __( 'Monthly article limit reached. Upgrade to Pro for unlimited articles.', 'ai-marketing-expert' ),
-					'limit_reached' => true,
-				), 403 );
-			}
-		}
-
 		global $wpdb;
 		$p   = $wpdb->prefix;
 		$now = current_time( 'mysql', true );
@@ -248,16 +221,8 @@ class ArticleController {
 			$post_type = 'post';
 		}
 
-		$tone = sanitize_text_field( $request->get_param( 'tone' ) ?: 'professional' );
-		if ( ! aime_has_pro() && in_array( $tone, array( 'humorous', 'formal', 'conversational' ), true ) ) {
-			$tone = 'professional';
-		}
-
+		$tone              = sanitize_text_field( $request->get_param( 'tone' ) ?: 'professional' );
 		$word_count_target = absint( $request->get_param( 'word_count_target' ) ?: $request->get_param( 'word_count' ) ?: 1000 );
-		if ( ! aime_has_pro() ) {
-			$limits            = aime_free_limits();
-			$word_count_target = min( $word_count_target, (int) ( $limits['content_max_words'] ?? 2000 ) );
-		}
 
 		$data = array(
 			'title'             => $title,
@@ -278,7 +243,7 @@ class ArticleController {
 			'featured_image_url' => esc_url_raw( $request->get_param( 'featured_image_url' ) ?: '' ),
 			'featured_image_id'  => absint( $request->get_param( 'featured_image_id' ) ) ?: null,
 			'preset_id'         => absint( $request->get_param( 'preset_id' ) ) ?: null,
-			'brand_voice_id'    => aime_has_pro() ? ( absint( $request->get_param( 'brand_voice_id' ) ) ?: null ) : null,
+			'brand_voice_id'    => absint( $request->get_param( 'brand_voice_id' ) ) ?: null,
 			'meta_title'        => sanitize_text_field( $request->get_param( 'meta_title' ) ?: '' ),
 			'meta_description'  => sanitize_textarea_field( $request->get_param( 'meta_description' ) ?: '' ),
 			'seo_score'         => absint( $request->get_param( 'seo_score' ) ?: 0 ),
@@ -322,7 +287,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'exists', array( 'id' => $id ) );
 		$existing  = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $existing ) {
-			$existing = (bool) $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$p}aime_content_articles WHERE id = %d", $id ) );
+			$existing = (bool) $wpdb->get_row( $wpdb->prepare( 'SELECT id FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ) );
 			wp_cache_set( $cache_key, $existing, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -342,11 +307,7 @@ class ArticleController {
 		}
 
 		if ( $request->has_param( 'tone' ) ) {
-			$tone = sanitize_text_field( $request->get_param( 'tone' ) );
-			if ( ! aime_has_pro() && in_array( $tone, array( 'humorous', 'formal', 'conversational' ), true ) ) {
-				$tone = 'professional';
-			}
-			$data['tone'] = $tone;
+			$data['tone'] = sanitize_text_field( $request->get_param( 'tone' ) );
 		}
 
 		if ( $request->has_param( 'featured_image_url' ) ) {
@@ -418,16 +379,11 @@ class ArticleController {
 		}
 
 		if ( $request->has_param( 'word_count_target' ) ) {
-			$word_count_target = absint( $request->get_param( 'word_count_target' ) );
-			if ( ! aime_has_pro() ) {
-				$limits            = aime_free_limits();
-				$word_count_target = min( $word_count_target, (int) ( $limits['content_max_words'] ?? 2000 ) );
-			}
-			$data['word_count_target'] = $word_count_target;
+			$data['word_count_target'] = absint( $request->get_param( 'word_count_target' ) );
 		}
 
 		if ( $request->has_param( 'brand_voice_id' ) ) {
-			$data['brand_voice_id'] = aime_has_pro() ? absint( $request->get_param( 'brand_voice_id' ) ) : null;
+			$data['brand_voice_id'] = absint( $request->get_param( 'brand_voice_id' ) ) ?: null;
 		}
 
 		$wpdb->update( "{$p}aime_content_articles", $data, array( 'id' => $id ) );
@@ -454,7 +410,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'delete_target', array( 'id' => $id ) );
 		$article   = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $article ) {
-			$article = $wpdb->get_row( $wpdb->prepare( "SELECT id, wp_post_id FROM {$p}aime_content_articles WHERE id = %d", $id ) );
+			$article = $wpdb->get_row( $wpdb->prepare( 'SELECT id, wp_post_id FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ) );
 			wp_cache_set( $cache_key, $article ?: null, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -480,10 +436,6 @@ class ArticleController {
 		$id          = absint( $request->get_param( 'id' ) );
 		$post_status = sanitize_text_field( $request->get_param( 'post_status' ) ?: 'draft' );
 		$scheduled_at = $this->normalize_scheduled_datetime( (string) ( $request->get_param( 'scheduled_publish_at' ) ?: '' ) );
-		if ( 'future' === $post_status && $scheduled_at && $this->scheduled_limit_reached( $id ) ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Free sites can schedule up to 3 posts at a time. Upgrade to Pro for more scheduled posts.', 'ai-marketing-expert' ), 'pro_required' => true ), 403 );
-		}
-
 		$publisher = new PublisherService();
 		$result    = $publisher->publish( $id, $post_status, $scheduled_at );
 		if ( ! empty( $result['success'] ) ) {
@@ -498,10 +450,6 @@ class ArticleController {
 
 		if ( ! $scheduled_at ) {
 			return new \WP_REST_Response( array( 'message' => __( 'Valid schedule date and time is required.', 'ai-marketing-expert' ) ), 400 );
-		}
-
-		if ( $this->scheduled_limit_reached( $id ) ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Free sites can schedule up to 3 posts at a time. Upgrade to Pro for more scheduled posts.', 'ai-marketing-expert' ), 'pro_required' => true ), 403 );
 		}
 
 		$publisher = new PublisherService();
@@ -548,7 +496,7 @@ class ArticleController {
 		$cache_key = self::build_cache_key( 'duplicate_source', array( 'id' => $id ) );
 		$original  = wp_cache_get( $cache_key, self::CACHE_GROUP );
 		if ( false === $original ) {
-			$original = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}aime_content_articles WHERE id = %d", $id ), ARRAY_A );
+			$original = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $p . 'aime_content_articles', $id ), ARRAY_A );
 			wp_cache_set( $cache_key, $original ?: null, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
@@ -587,13 +535,13 @@ class ArticleController {
 
 		$count = 0;
 		if ( 'delete' === $action ) {
-			$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wp_post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT wp_post_id FROM {$p}aime_content_articles WHERE id IN ($placeholders) AND wp_post_id IS NOT NULL", ...$ids ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_content_articles WHERE id IN ($placeholders)", ...$ids ) );
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-			$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_content_history WHERE article_id IN ($placeholders)", ...$ids ) );
+			$articles_table = $p . 'aime_content_articles';
+			$history_table  = $p . 'aime_content_history';
+			$placeholders   = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+			$wp_post_ids = $wpdb->get_col( $wpdb->prepare( "SELECT wp_post_id FROM %i WHERE id IN ($placeholders) AND wp_post_id IS NOT NULL", $articles_table, ...$ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ($placeholders)", $articles_table, ...$ids ) );
+			$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE article_id IN ($placeholders)", $history_table, ...$ids ) );
 
 			// Mirror single-article destroy(): removing the article also removes
 			// the live WordPress post, otherwise bulk delete orphans it.

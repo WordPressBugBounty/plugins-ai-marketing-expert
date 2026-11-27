@@ -1378,13 +1378,6 @@ class AiProvider {
 	private static function with_retry( callable $fn, string $label = '' ): array {
 		$background = self::is_background_context();
 
-		if ( $background && function_exists( 'set_time_limit' ) ) {
-			// Only in cron/CLI: large AI generations can take 2-5 minutes, and
-			// without this the PHP watchdog kills the process mid-cURL.
-			// Never in web requests — see is_background_context().
-			set_time_limit( 0 );
-		}
-
 		$result = $fn();
 
 		// Retries with sleep() are reserved for background context. In a web
@@ -2338,16 +2331,6 @@ class AiProvider {
 	 * Save raw image binary data to the WordPress media library.
 	 */
 	private static function save_image_to_media( string $image_data, string $mime_type, string $title, int $post_id = 0 ): ?array {
-		if ( ! function_exists( 'wp_upload_bits' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/file.php';
-		}
-		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/image.php';
-		}
-		if ( ! function_exists( 'media_handle_sideload' ) ) {
-			require_once ABSPATH . 'wp-admin/includes/media.php';
-		}
-
 		$ext_map = array(
 			'image/png'  => 'png',
 			'image/jpeg' => 'jpg',
@@ -2377,6 +2360,9 @@ class AiProvider {
 			return null;
 		}
 
+		if ( ! function_exists( 'wp_generate_attachment_metadata' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+		}
 		$metadata = wp_generate_attachment_metadata( $attach_id, $upload['file'] );
 		wp_update_attachment_metadata( $attach_id, $metadata );
 

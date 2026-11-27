@@ -38,12 +38,14 @@ class WorkflowRepository {
 	 */
 	public function all(): array {
 		global $wpdb;
-		return $wpdb->get_results( "SELECT * FROM {$this->workflows} ORDER BY created_at DESC" ) ?: array();
+		return $wpdb->get_results(
+			$wpdb->prepare( 'SELECT * FROM %i ORDER BY created_at DESC', $this->workflows )
+		) ?: array();
 	}
 
 	public function find( int $id ): ?object {
 		global $wpdb;
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$this->workflows} WHERE id = %d", $id ) );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $this->workflows, $id ) );
 		return $row ?: null;
 	}
 
@@ -58,13 +60,16 @@ class WorkflowRepository {
 		global $wpdb;
 		return $wpdb->get_results(
 			$wpdb->prepare(
-				"SELECT * FROM {$this->workflows}
-				 WHERE status = 'active'
-				   AND trigger_type = 'schedule'
+				'SELECT * FROM %i
+				 WHERE status = %s
+				   AND trigger_type = %s
 				   AND next_run_at IS NOT NULL
 				   AND next_run_at <= %s
 				 ORDER BY next_run_at ASC
-				 LIMIT %d",
+				 LIMIT %d',
+				$this->workflows,
+				'active',
+				'schedule',
 				$now,
 				$limit
 			)
@@ -75,11 +80,15 @@ class WorkflowRepository {
 		global $wpdb;
 		if ( $exclude_id ) {
 			return (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$this->workflows} WHERE status = 'active' AND id != %d",
+				'SELECT COUNT(*) FROM %i WHERE status = %s AND id != %d',
+				$this->workflows,
+				'active',
 				$exclude_id
 			) );
 		}
-		return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$this->workflows} WHERE status = 'active'" );
+		return (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $this->workflows, 'active' )
+		);
 	}
 
 	/**
@@ -114,7 +123,8 @@ class WorkflowRepository {
 		// wpdb->update cannot emit SQL NULL for a string column, so branch.
 		if ( null === $next_run_at ) {
 			$wpdb->query( $wpdb->prepare(
-				"UPDATE {$this->workflows} SET next_run_at = NULL, updated_at = %s WHERE id = %d",
+				'UPDATE %i SET next_run_at = NULL, updated_at = %s WHERE id = %d',
+				$this->workflows,
 				current_time( 'mysql', true ),
 				$id
 			) );
@@ -140,9 +150,10 @@ class WorkflowRepository {
 
 		if ( null === $next_run_at ) {
 			$wpdb->query( $wpdb->prepare(
-				"UPDATE {$this->workflows}
+				'UPDATE %i
 				    SET last_run_at = %s, run_count = run_count + 1, next_run_at = NULL, updated_at = %s
-				  WHERE id = %d",
+				  WHERE id = %d',
+				$this->workflows,
 				$now,
 				$now,
 				$id
@@ -151,9 +162,10 @@ class WorkflowRepository {
 		}
 
 		$wpdb->query( $wpdb->prepare(
-			"UPDATE {$this->workflows}
+			'UPDATE %i
 			    SET last_run_at = %s, run_count = run_count + 1, next_run_at = %s, updated_at = %s
-			  WHERE id = %d",
+			  WHERE id = %d',
+			$this->workflows,
 			$now,
 			$next_run_at,
 			$now,
@@ -169,7 +181,8 @@ class WorkflowRepository {
 	public function steps_for( int $workflow_id ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$this->steps} WHERE workflow_id = %d ORDER BY step_order ASC, id ASC",
+			'SELECT * FROM %i WHERE workflow_id = %d ORDER BY step_order ASC, id ASC',
+			$this->steps,
 			$workflow_id
 		) ) ?: array();
 	}
@@ -177,7 +190,8 @@ class WorkflowRepository {
 	public function count_steps( int $workflow_id ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$this->steps} WHERE workflow_id = %d",
+			'SELECT COUNT(*) FROM %i WHERE workflow_id = %d',
+			$this->steps,
 			$workflow_id
 		) );
 	}
@@ -254,25 +268,26 @@ class WorkflowRepository {
 	public function count_runs_this_month( int $exclude_id = 0 ): int {
 		global $wpdb;
 		return (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$this->executions}
-			  WHERE status IN ('success','partial','queued','running')
-			    AND started_at >= %s AND id != %d",
+			'SELECT COUNT(*) FROM %i
+			  WHERE status IN (\'success\',\'partial\',\'queued\',\'running\')
+			    AND started_at >= %s AND id != %d',
+			$this->executions,
 			gmdate( 'Y-m-01 00:00:00' ),
 			$exclude_id
 		) );
 	}
 
 	/**
-	 * True when the free plan's monthly run budget is exhausted (always false on Pro).
+	 * Check if monthly run limit is reached (always false).
 	 *
 	 * @param int $exclude_execution_id Current run's own row, if pre-created.
 	 */
 	public function monthly_run_limit_reached( int $exclude_execution_id = 0 ): bool {
-		return aime_limit_reached( 'workflow_runs_monthly', $this->count_runs_this_month( $exclude_execution_id ) );
+		return false;
 	}
 
 	/**
-	 * Record a run the free plan blocked, so the history explains the silence.
+	 * Record a run that was skipped.
 	 */
 	public function record_skipped_execution( int $workflow_id, string $trigger, string $reason ): int {
 		global $wpdb;
@@ -296,9 +311,12 @@ class WorkflowRepository {
 	public function mark_execution_running( int $execution_id ): bool {
 		global $wpdb;
 		$updated = $wpdb->query( $wpdb->prepare(
-			"UPDATE {$this->executions} SET status = 'running', started_at = %s WHERE id = %d AND status = 'queued'",
+			'UPDATE %i SET status = %s, started_at = %s WHERE id = %d AND status = %s',
+			$this->executions,
+			'running',
 			current_time( 'mysql', true ),
-			$execution_id
+			$execution_id,
+			'queued'
 		) );
 		return (bool) $updated;
 	}
@@ -320,12 +338,62 @@ class WorkflowRepository {
 	}
 
 	/**
+	 * Pause an execution in 'waiting' state for delay continuation.
+	 */
+	public function pause_execution( int $execution_id, array $counts, array $context ): void {
+		global $wpdb;
+		$wpdb->update(
+			$this->executions,
+			array(
+				'status'          => 'waiting',
+				'steps_succeeded' => (int) ( $counts['success'] ?? 0 ),
+				'steps_failed'    => (int) ( $counts['failed'] ?? 0 ),
+				'steps_skipped'   => (int) ( $counts['skipped'] ?? 0 ),
+				'context'         => wp_json_encode( $context ),
+			),
+			array( 'id' => $execution_id )
+		);
+	}
+
+	/**
+	 * Resume a paused execution back to 'running'.
+	 */
+	public function resume_execution_state( int $execution_id ): bool {
+		global $wpdb;
+		$updated = $wpdb->query( $wpdb->prepare(
+			'UPDATE %i SET status = %s WHERE id = %d AND status = %s',
+			$this->executions,
+			'running',
+			$execution_id,
+			'waiting'
+		) );
+		return (bool) $updated;
+	}
+
+	/**
+	 * Executions paused in 'waiting' state.
+	 *
+	 * @param int $limit
+	 * @return array<int,object>
+	 */
+	public function due_waiting( int $limit = 5 ): array {
+		global $wpdb;
+		return $wpdb->get_results( $wpdb->prepare(
+			'SELECT * FROM %i WHERE status = %s ORDER BY id ASC LIMIT %d',
+			$this->executions,
+			'waiting',
+			$limit
+		) ) ?: array();
+	}
+
+	/**
 	 * @return array<int,object>
 	 */
 	public function executions_for( int $workflow_id, int $limit = 50 ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$this->executions} WHERE workflow_id = %d ORDER BY started_at DESC LIMIT %d",
+			'SELECT * FROM %i WHERE workflow_id = %d ORDER BY started_at DESC LIMIT %d',
+			$this->executions,
 			$workflow_id,
 			$limit
 		) ) ?: array();
@@ -339,8 +407,11 @@ class WorkflowRepository {
 	public function active_for_event( string $trigger_event ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$this->workflows}
-			 WHERE status = 'active' AND trigger_type = 'event' AND trigger_event = %s",
+			'SELECT * FROM %i
+			 WHERE status = %s AND trigger_type = %s AND trigger_event = %s',
+			$this->workflows,
+			'active',
+			'event',
 			$trigger_event
 		) ) ?: array();
 	}
@@ -353,7 +424,12 @@ class WorkflowRepository {
 		static $cached = null;
 		if ( null === $cached ) {
 			$cached = (bool) $wpdb->get_var(
-				"SELECT COUNT(*) FROM {$this->workflows} WHERE status = 'active' AND trigger_type = 'event'"
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE status = %s AND trigger_type = %s',
+					$this->workflows,
+					'active',
+					'event'
+				)
 			);
 		}
 		return $cached;
@@ -369,14 +445,16 @@ class WorkflowRepository {
 		global $wpdb;
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $minutes * MINUTE_IN_SECONDS ) );
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$this->executions} WHERE status = 'queued' AND started_at < %s ORDER BY started_at ASC LIMIT 5",
+			'SELECT * FROM %i WHERE status = %s AND started_at < %s ORDER BY started_at ASC LIMIT 5',
+			$this->executions,
+			'queued',
 			$cutoff
 		) ) ?: array();
 	}
 
 	public function find_execution( int $execution_id ): ?object {
 		global $wpdb;
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$this->executions} WHERE id = %d", $execution_id ) );
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $this->executions, $execution_id ) );
 		return $row ?: null;
 	}
 
@@ -390,12 +468,14 @@ class WorkflowRepository {
 	public function recent_problem_executions( int $limit = 50 ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT e.*, w.name AS workflow_name
-			   FROM {$this->executions} e
-			   LEFT JOIN {$this->workflows} w ON w.id = e.workflow_id
-			  WHERE e.status IN ('failed', 'partial', 'skipped')
+			'SELECT e.*, w.name AS workflow_name
+			   FROM %i e
+			   LEFT JOIN %i w ON w.id = e.workflow_id
+			  WHERE e.status IN (\'failed\', \'partial\', \'skipped\')
 			  ORDER BY e.started_at DESC
-			  LIMIT %d",
+			  LIMIT %d',
+			$this->executions,
+			$this->workflows,
 			$limit
 		) ) ?: array();
 	}
@@ -409,17 +489,22 @@ class WorkflowRepository {
 	 */
 	public function problem_outputs_for( array $execution_ids ): array {
 		global $wpdb;
-		$ids = array_filter( array_map( 'intval', $execution_ids ) );
-		if ( ! $ids ) {
+		$ids = array_values( array_filter( array_map( 'absint', $execution_ids ) ) );
+		if ( empty( $ids ) ) {
 			return array();
 		}
-		$in = implode( ',', $ids );
+		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+		$args         = array_merge( array( $this->outputs ), $ids );
+
 		return $wpdb->get_results(
-			"SELECT * FROM {$this->outputs}
-			  WHERE execution_id IN ({$in})
-			    AND status IN ('failed', 'skipped')
-			    AND error != ''
-			  ORDER BY execution_id DESC, step_order ASC, id ASC"
+			$wpdb->prepare(
+				"SELECT * FROM %i
+				  WHERE execution_id IN ({$placeholders})
+				    AND status IN ('failed', 'skipped')
+				    AND error != ''
+				  ORDER BY execution_id DESC, step_order ASC, id ASC",
+				...$args
+			)
 		) ?: array();
 	}
 
@@ -438,11 +523,14 @@ class WorkflowRepository {
 		$reason = __( 'Run stopped unexpectedly and never reported back. Usual causes: the AI request timed out, the site hit its PHP time or memory limit, or the server killed the background job. Try a shorter workflow or fewer AI steps per run.', 'ai-marketing-expert' );
 
 		return (int) $wpdb->query( $wpdb->prepare(
-			"UPDATE {$this->executions}
-			    SET status = 'failed', error = %s, finished_at = %s
-			  WHERE status = 'running' AND started_at < %s",
+			'UPDATE %i
+			    SET status = %s, error = %s, finished_at = %s
+			  WHERE status = %s AND started_at < %s',
+			$this->executions,
+			'failed',
 			$reason,
 			current_time( 'mysql', true ),
+			'running',
 			$cutoff
 		) );
 	}
@@ -464,7 +552,8 @@ class WorkflowRepository {
 	public function outputs_for( int $execution_id ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT * FROM {$this->outputs} WHERE execution_id = %d ORDER BY step_order ASC, id ASC",
+			'SELECT * FROM %i WHERE execution_id = %d ORDER BY step_order ASC, id ASC',
+			$this->outputs,
 			$execution_id
 		) ) ?: array();
 	}
@@ -479,10 +568,12 @@ class WorkflowRepository {
 	public function upcoming( int $limit = 20 ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, name, next_run_at, schedule_type FROM {$this->workflows}
-			 WHERE status = 'active' AND next_run_at IS NOT NULL
+			'SELECT id, name, next_run_at, schedule_type FROM %i
+			 WHERE status = %s AND next_run_at IS NOT NULL
 			 ORDER BY next_run_at ASC
-			 LIMIT %d",
+			 LIMIT %d',
+			$this->workflows,
+			'active',
 			$limit
 		) ) ?: array();
 	}
@@ -513,11 +604,12 @@ class WorkflowRepository {
 	public function runs_by_day( string $since ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT DATE(started_at) AS date, status, COUNT(*) AS count
-			 FROM {$this->executions}
-			 WHERE started_at >= %s AND status IN ('success','partial','failed','skipped')
+			'SELECT DATE(started_at) AS date, status, COUNT(*) AS count
+			 FROM %i
+			 WHERE started_at >= %s AND status IN (\'success\',\'partial\',\'failed\',\'skipped\')
 			 GROUP BY DATE(started_at), status
-			 ORDER BY date ASC",
+			 ORDER BY date ASC',
+			$this->executions,
 			$since
 		) ) ?: array();
 	}
@@ -530,10 +622,11 @@ class WorkflowRepository {
 	public function outcome_totals( string $since ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT status, COUNT(*) AS count
-			 FROM {$this->executions}
+			'SELECT status, COUNT(*) AS count
+			 FROM %i
 			 WHERE started_at >= %s
-			 GROUP BY status",
+			 GROUP BY status',
+			$this->executions,
 			$since
 		) ) ?: array();
 
@@ -552,10 +645,11 @@ class WorkflowRepository {
 	public function trigger_totals( string $since ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare(
-			"SELECT trigger_type, COUNT(*) AS count
-			 FROM {$this->executions}
-			 WHERE started_at >= %s AND status IN ('success','partial','failed')
-			 GROUP BY trigger_type",
+			'SELECT trigger_type, COUNT(*) AS count
+			 FROM %i
+			 WHERE started_at >= %s AND status IN (\'success\',\'partial\',\'failed\')
+			 GROUP BY trigger_type',
+			$this->executions,
 			$since
 		) ) ?: array();
 
@@ -577,11 +671,12 @@ class WorkflowRepository {
 	public function step_totals( string $since ): array {
 		global $wpdb;
 		$row = $wpdb->get_row( $wpdb->prepare(
-			"SELECT COALESCE(SUM(steps_succeeded), 0) AS succeeded,
+			'SELECT COALESCE(SUM(steps_succeeded), 0) AS succeeded,
 			        COALESCE(SUM(steps_failed), 0)    AS failed,
 			        COALESCE(SUM(steps_skipped), 0)   AS skipped
-			 FROM {$this->executions}
-			 WHERE started_at >= %s AND status IN ('success','partial','failed')",
+			 FROM %i
+			 WHERE started_at >= %s AND status IN (\'success\',\'partial\',\'failed\')',
+			$this->executions,
 			$since
 		) );
 
@@ -600,12 +695,13 @@ class WorkflowRepository {
 	public function duration_totals( string $since ): array {
 		global $wpdb;
 		$row = $wpdb->get_row( $wpdb->prepare(
-			"SELECT COALESCE(ROUND(AVG(TIMESTAMPDIFF(SECOND, started_at, finished_at))), 0) AS avg_seconds,
+			'SELECT COALESCE(ROUND(AVG(TIMESTAMPDIFF(SECOND, started_at, finished_at))), 0) AS avg_seconds,
 			        COALESCE(MAX(TIMESTAMPDIFF(SECOND, started_at, finished_at)), 0)         AS max_seconds
-			 FROM {$this->executions}
+			 FROM %i
 			 WHERE started_at >= %s
 			   AND finished_at IS NOT NULL
-			   AND status IN ('success','partial','failed')",
+			   AND status IN (\'success\',\'partial\',\'failed\')',
+			$this->executions,
 			$since
 		) );
 
@@ -626,15 +722,16 @@ class WorkflowRepository {
 	public function action_failures( string $since, int $limit = 6 ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT action_type,
+			'SELECT action_type,
 			        COUNT(*) AS attempts,
-			        SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) AS failures
-			 FROM {$this->outputs}
+			        SUM(CASE WHEN status = \'failed\' THEN 1 ELSE 0 END) AS failures
+			 FROM %i
 			 WHERE created_at >= %s
 			 GROUP BY action_type
 			 HAVING failures > 0
 			 ORDER BY failures DESC, attempts DESC
-			 LIMIT %d",
+			 LIMIT %d',
+			$this->outputs,
 			$since,
 			$limit
 		) ) ?: array();
@@ -652,22 +749,24 @@ class WorkflowRepository {
 	public function workflow_reliability( string $since, int $limit = 10 ): array {
 		global $wpdb;
 		return $wpdb->get_results( $wpdb->prepare(
-			"SELECT w.id, w.name, w.status,
+			'SELECT w.id, w.name, w.status,
 			        COUNT(e.id) AS runs,
-			        SUM(CASE WHEN e.status = 'success' THEN 1 ELSE 0 END) AS ok,
-			        SUM(CASE WHEN e.status = 'partial' THEN 1 ELSE 0 END) AS partial,
-			        SUM(CASE WHEN e.status = 'failed'  THEN 1 ELSE 0 END) AS failed,
+			        SUM(CASE WHEN e.status = \'success\' THEN 1 ELSE 0 END) AS ok,
+			        SUM(CASE WHEN e.status = \'partial\' THEN 1 ELSE 0 END) AS partial,
+			        SUM(CASE WHEN e.status = \'failed\'  THEN 1 ELSE 0 END) AS failed,
 			        COALESCE(ROUND(AVG(CASE WHEN e.finished_at IS NOT NULL
 			            THEN TIMESTAMPDIFF(SECOND, e.started_at, e.finished_at) END)), 0) AS avg_seconds,
 			        MAX(e.started_at) AS last_run_at
-			 FROM {$this->workflows} w
-			 INNER JOIN {$this->executions} e
+			 FROM %i w
+			 INNER JOIN %i e
 			         ON e.workflow_id = w.id
 			        AND e.started_at >= %s
-			        AND e.status IN ('success','partial','failed')
+			        AND e.status IN (\'success\',\'partial\',\'failed\')
 			 GROUP BY w.id, w.name, w.status
 			 ORDER BY runs DESC, w.name ASC
-			 LIMIT %d",
+			 LIMIT %d',
+			$this->workflows,
+			$this->executions,
 			$since,
 			$limit
 		) ) ?: array();
@@ -683,16 +782,18 @@ class WorkflowRepository {
 	public function idle_workflow_counts( string $since ): array {
 		global $wpdb;
 		$row = $wpdb->get_row( $wpdb->prepare(
-			"SELECT
-			    SUM(CASE WHEN w.status = 'active' THEN 1 ELSE 0 END) AS idle_active,
+			'SELECT
+			    SUM(CASE WHEN w.status = \'active\' THEN 1 ELSE 0 END) AS idle_active,
 			    COUNT(*) AS idle_total
-			 FROM {$this->workflows} w
+			 FROM %i w
 			 WHERE NOT EXISTS (
-			     SELECT 1 FROM {$this->executions} e
+			     SELECT 1 FROM %i e
 			      WHERE e.workflow_id = w.id
 			        AND e.started_at >= %s
-			        AND e.status IN ('success','partial','failed')
-			 )",
+			        AND e.status IN (\'success\',\'partial\',\'failed\')
+			 )',
+			$this->workflows,
+			$this->executions,
 			$since
 		) );
 
@@ -711,7 +812,7 @@ class WorkflowRepository {
 	public function workflow_status_totals(): array {
 		global $wpdb;
 		$rows = $wpdb->get_results(
-			"SELECT status, COUNT(*) AS count FROM {$this->workflows} GROUP BY status"
+			$wpdb->prepare( 'SELECT status, COUNT(*) AS count FROM %i GROUP BY status', $this->workflows )
 		) ?: array();
 
 		$out = array();
@@ -727,17 +828,34 @@ class WorkflowRepository {
 		global $wpdb;
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
 
-		$old_ids = $wpdb->get_col( $wpdb->prepare(
-			"SELECT id FROM {$this->executions} WHERE started_at < %s",
-			$cutoff
-		) );
+		$old_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE started_at < %s',
+				$this->executions,
+				$cutoff
+			)
+		);
 
-		if ( empty( $old_ids ) ) {
+		$ids = array_values( array_filter( array_map( 'absint', (array) $old_ids ) ) );
+		if ( empty( $ids ) ) {
 			return;
 		}
 
-		$in = implode( ',', array_map( 'intval', $old_ids ) );
-		$wpdb->query( "DELETE FROM {$this->outputs} WHERE execution_id IN ({$in})" );
-		$wpdb->query( "DELETE FROM {$this->executions} WHERE id IN ({$in})" );
+		$placeholders = implode( ', ', array_fill( 0, count( $ids ), '%d' ) );
+
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE execution_id IN ({$placeholders})",
+				$this->outputs,
+				...$ids
+			)
+		);
+		$wpdb->query(
+			$wpdb->prepare(
+				"DELETE FROM %i WHERE id IN ({$placeholders})",
+				$this->executions,
+				...$ids
+			)
+		);
 	}
 }

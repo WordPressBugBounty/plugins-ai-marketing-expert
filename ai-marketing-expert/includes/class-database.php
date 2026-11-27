@@ -21,8 +21,6 @@ class Database {
 
 		$charset_collate = $wpdb->get_charset_collate();
 
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
-
 		// Core tables.
 		self::create_core_tables( $charset_collate );
 
@@ -100,6 +98,10 @@ class Database {
 			KEY idx_created (created_at)
 		) {$charset_collate};";
 
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
+
 		foreach ( $tables as $sql ) {
 			dbDelta( $sql );
 		}
@@ -130,8 +132,8 @@ class Database {
 		$tables = apply_filters( 'aime_uninstall_tables', $tables );
 
 		foreach ( $tables as $table ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table names come from SHOW TABLES with the plugin prefix.
-			$wpdb->query( "DROP TABLE IF EXISTS `{$table}`" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange -- Table names come from SHOW TABLES with the plugin prefix.
+			$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
 		}
 	}
 }

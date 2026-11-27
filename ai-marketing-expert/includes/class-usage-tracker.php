@@ -84,10 +84,11 @@ class UsageTracker {
 					SUM(success) AS successes,
 					SUM(prompt_tokens) AS prompt_tokens,
 					SUM(completion_tokens) AS completion_tokens
-				FROM {$table}
+				FROM %i
 				WHERE created_at >= %s
 				GROUP BY connection_id, connection_name, provider, model, task
 				ORDER BY calls DESC",
+				$table,
 				$since
 			),
 			ARRAY_A
@@ -100,10 +101,11 @@ class UsageTracker {
 					SUM(success) AS successes,
 					SUM(prompt_tokens) AS prompt_tokens,
 					SUM(completion_tokens) AS completion_tokens
-				FROM {$table}
+				FROM %i
 				WHERE created_at >= %s
 				GROUP BY DATE(created_at)
 				ORDER BY day ASC",
+				$table,
 				$since
 			),
 			ARRAY_A
@@ -245,7 +247,6 @@ class UsageTracker {
 		$table  = self::table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $retention * DAY_IN_SECONDS );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s", $cutoff ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE created_at < %s", $table, $cutoff ) );
 	}
 }

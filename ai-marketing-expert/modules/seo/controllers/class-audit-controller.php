@@ -84,15 +84,16 @@ class AuditController {
 	 */
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$table = $wpdb->prefix . 'aime_seo_audits';
 
 		$page     = max( 1, (int) $request->get_param( 'page' ) );
 		$per_page = min( 100, max( 1, (int) ( $request->get_param( 'per_page' ) ?: 20 ) ) );
 		$offset   = ( $page - 1 ) * $per_page;
 
-		$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_audits" );
+		$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $table ) );
 		$items = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, wp_post_id, url, title, overall_score, keyword_focus, issues_count, warnings_count, passed_count, created_at FROM {$p}aime_seo_audits ORDER BY created_at DESC LIMIT %d OFFSET %d",
+			"SELECT id, wp_post_id, url, title, overall_score, keyword_focus, issues_count, warnings_count, passed_count, created_at FROM %i ORDER BY created_at DESC LIMIT %d OFFSET %d",
+			$table,
 			$per_page,
 			$offset
 		) );
@@ -110,21 +111,6 @@ class AuditController {
 	 * Run a new on-page SEO audit.
 	 */
 	public function run_audit( \WP_REST_Request $request ): \WP_REST_Response {
-		// Free limit check.
-		if ( ! aime_has_pro() ) {
-			$limit = aime_free_limits()['seo_audits_monthly'] ?? 5;
-			if ( SeoModule::get_monthly_audit_count() >= $limit ) {
-				return new \WP_REST_Response( array(
-					'success' => false,
-					'message' => sprintf(
-						/* translators: %d: monthly SEO audit limit */
-						__( 'Free plan allows %d audits per month. Upgrade to Pro for unlimited.', 'ai-marketing-expert' ),
-						$limit
-					),
-				), 403 );
-			}
-		}
-
 		$wp_post_id    = absint( $request->get_param( 'wp_post_id' ) );
 		$url           = esc_url_raw( $request->get_param( 'url' ) ?? '' );
 		$keyword_focus = sanitize_text_field( $request->get_param( 'keyword_focus' ) ?? '' );
@@ -147,11 +133,12 @@ class AuditController {
 	 */
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$table = $wpdb->prefix . 'aime_seo_audits';
+		$id    = (int) $request->get_param( 'id' );
 
 		$audit = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_audits WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$table,
 			$id
 		) );
 

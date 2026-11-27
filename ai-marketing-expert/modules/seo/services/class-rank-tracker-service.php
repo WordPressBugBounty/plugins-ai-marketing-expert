@@ -28,10 +28,11 @@ class RankTrackerService {
 	 */
 	public function check_rank( int $keyword_id, string $search_engine = 'google' ): array {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$kw_table = $wpdb->prefix . 'aime_seo_keywords';
 
 		$keyword = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_keywords WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$kw_table,
 			$keyword_id
 		), ARRAY_A );
 
@@ -86,7 +87,7 @@ class RankTrackerService {
 		$rank = $data['rank_position'] ?? null;
 
 		// Record rank history.
-		$wpdb->insert( "{$p}aime_seo_rank_history", array(
+		$wpdb->insert( $wpdb->prefix . 'aime_seo_rank_history', array(
 			'keyword_id'    => $keyword_id,
 			'rank_position' => $rank ? absint( $rank ) : null,
 			'url'           => $target_url,
@@ -96,7 +97,7 @@ class RankTrackerService {
 		// Update current rank on keyword.
 		if ( $rank ) {
 			$wpdb->update(
-				"{$p}aime_seo_keywords",
+				$kw_table,
 				array(
 					'current_rank' => absint( $rank ),
 					'updated_at'   => current_time( 'mysql', true ),
@@ -116,15 +117,16 @@ class RankTrackerService {
 	}
 
 	/**
-	 * Process daily rank checks for all targeted keywords (cron job, Pro only).
+	 * Process daily rank checks for all targeted keywords (cron job).
 	 */
 	public function process_daily_checks(): void {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$kw_table = $wpdb->prefix . 'aime_seo_keywords';
 
-		$keywords = $wpdb->get_results(
-			"SELECT id FROM {$p}aime_seo_keywords WHERE status = 'targeted' AND current_rank IS NOT NULL ORDER BY updated_at ASC LIMIT 20"
-		);
+		$keywords = $wpdb->get_results( $wpdb->prepare(
+			"SELECT id FROM %i WHERE status = 'targeted' AND current_rank IS NOT NULL ORDER BY updated_at ASC LIMIT 20",
+			$kw_table
+		) );
 
 		$settings = get_option( 'aime_seo_settings', array() );
 		$engine   = sanitize_key( $settings['rank_check_engine'] ?? 'google' );

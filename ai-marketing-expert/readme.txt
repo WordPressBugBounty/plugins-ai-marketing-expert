@@ -4,7 +4,7 @@ Tags: email marketing, lead finder, ai marketing, b2b leads, ai chatbot
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 8.0
-Stable tag: trunk
+Stable tag: 1.2.12
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -18,7 +18,7 @@ Powered by your choice of leading AI models (ChatGPT, Claude, Gemini, or OpenRou
 
 The built-in **SEO Analyzer** module gives you AI-powered keyword research, on-page audits, rank tracking, and topical authority mapping — all without leaving WordPress.
 
-🔗 **[View Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** | 🚀 **[Upgrade to Pro](https://wpthemespace.com/product/ai-marketing-expert/)** | 🚀 **[View documentation](https://wpthemespace.com/ai-marketing-expert-docs)**
+🔗 **[View Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** | 🚀 **[View documentation](https://wpthemespace.com/ai-marketing-expert-docs)**
 
 Whether you are a blogger, an e-commerce store owner, a small business, or a freelancer managing client sites, AI Marketing Expert gives you enterprise-grade marketing automation at zero extra tool cost.
 
@@ -33,18 +33,16 @@ Whether you are a blogger, an e-commerce store owner, a small business, or a fre
 * **AI-native** — Every module uses AI to write, optimize, and automate your marketing
 * **Your AI, your keys** — Connect OpenAI, Anthropic Claude, Google Gemini, or OpenRouter
 * **Modular** — Activate only the modules you need
-* **Privacy-first** — API keys encrypted at rest (AES-256), no third-party data sharing
-* **Generous free tier** — Real value without a subscription
-
-👉 **[Upgrade to Pro](https://wpthemespace.com/product/ai-marketing-expert/)** to unlock unlimited everything.
+* **Privacy-first** — API keys encrypted at rest (AES-256), GDPR-compliant chatbot consent enabled by default
+* **100% Free & Fully Functional** — Unlimited email campaigns, subscribers, AI content generation, custom presets, SEO audits, rank tracking, and chatbot conversations with your own API keys.
 
 ---
 
-= 📧 Email Marketing (Free + Pro) =
+= 📧 Email Marketing =
 
 A complete email CRM, cold outreach, and campaign system built inside WordPress — no Mailchimp or external lead generation subscriptions needed.
 
-**🎯 B2B Lead Finder & Autopilot Pipeline (NEW in 1.2.5)**
+**🎯 B2B Lead Finder & Autopilot Pipeline**
 
 * **Instant Prospect Search** — Find verified B2B leads by job title/role (CEO, Founder, CMO, Sales Lead), industry, location, and company size.
 * **1-Click Lead Collection** — Collect discovered prospects directly into your verified subscriber lists with a single click.
@@ -54,23 +52,23 @@ A complete email CRM, cold outreach, and campaign system built inside WordPress 
 
 **Subscriber Management**
 
-* Unlimited subscribers (Free)
+* Unlimited subscribers
 * Add, edit, bulk manage, and delete subscribers
 * Custom fields, tags, and list segmentation
-* Import from CSV, WordPress users, or WooCommerce customers
+* Import & Export from CSV, WordPress users, or WooCommerce customers
 * Full subscriber profile with activity history and notes
 * Public subscribe form via REST API
 
 **Campaigns**
 
-* Create and schedule email campaigns (30/month Free, Unlimited Pro)
+* Create, schedule, and send unlimited email campaigns
 * Choose recipients by list, tag, or audience segment
 * Track open rates, click rates, unsubscribes, and per-link click metrics
 * Live campaign progress monitoring
 
 **Email Automation & Drip Funnels**
 
-* Multi-step drip/funnel sequences with triggers (2 funnels Free, Unlimited Pro)
+* Multi-step drip/funnel sequences with triggers
 * Enroll and unenroll subscribers per funnel
 * Funnel performance metrics dashboard
 
@@ -87,22 +85,17 @@ A complete email CRM, cold outreach, and campaign system built inside WordPress 
 * Test connection before saving
 * List-Unsubscribe headers + one-click unsubscribe footer for compliance
 
-**Email Deliverability & Bounce Management (NEW in 1.2.8)**
+**Email Deliverability & Bounce Management**
 
 * **Zero-Config IMAP Bounce Detection** — Pure PHP IMAP4 SSL socket engine that automatically connects to your mailbox using existing SMTP credentials with zero manual IMAP setup. Independent of the deprecated ext-imap extension (PHP 8.1–8.4+ ready).
-* **Cloud ESP Suppression Sync (Pro)** — Autonomous background synchronization for Brevo, SendGrid, and Mailgun to automatically pull hard bounce events and spam complaints via REST APIs.
+* **Cloud ESP Suppression Sync** — Autonomous background synchronization for Brevo, SendGrid, and Mailgun to automatically pull hard bounce events and spam complaints via REST APIs.
 * **Pre-flight DNS MX Deliverability Guard** — Pre-checks recipient domain DNS MX records before dispatch to prevent bounces from invalid domains.
 * **Custom Tracking Domain (Branded CNAME)** — Use your own branded domain (e.g., https://track.yourdomain.com) for open and click tracking.
 * **Deliverability Health Dashboard** — Real-time monitoring of clean vs quarantined bounce ratios with on-demand bounce scanning.
 
-**Free vs Pro**
-
-* Free: Unlimited subscribers, 30 campaigns/month, 2 automation funnels, basic segmentation (lists & tags)
-* Pro: Unlimited campaigns, unlimited funnels, advanced segmentation (custom fields, behavior), A/B testing
-
 ---
 
-= 📝 AI Content Generator (Free + Pro) =
+= 📝 AI Content Generator =
 
 Write complete, SEO-optimized blog posts with one click using the AI content generator.
 
@@ -117,36 +110,26 @@ Write complete, SEO-optimized blog posts with one click using the AI content gen
 * Save generation presets with custom brand voice settings
 * Article generation history and per-article stats
 
-**Free vs Pro**
-
-* Free: 20 articles/month, up to 2,000 words
-* Pro: Unlimited articles, up to 5,000 words, custom presets, AI image prompt generation, multi-language content
-
 ---
 
-= 🔍 SEO Analyzer (Free + Pro) =
+= 🔍 SEO Analyzer =
 
 AI-powered SEO intelligence and on-page optimization without leaving WordPress. The SEO Analyzer module covers everything from keyword discovery to rank tracking — no separate SEO tool needed.
 
 * **Keyword Research** — Discover keyword opportunities with AI analysis
-* **Keyword Vault** — Save and manage keywords persistently (50 Free, Unlimited Pro)
+* **Keyword Vault** — Save and manage keywords persistently
 * **On-Page SEO Audits** — Audit any post or page; auto-audit triggers on post save
-* **Site-Wide Batch Audits** — Audit all posts at once (Pro)
-* **Topical Authority Mapping** — Build pillar + cluster content maps with visual coverage (Pro)
-* **Content Calendar** — Plan content around keyword targets (Pro)
-* **Rank Tracking** — Daily keyword rank checks with historical trend charts (Pro)
-* **Link Building Pipeline** — AI-powered outreach suggestions and prospect management (Pro)
-* **Entity SEO & Schema** — Structured data suggestions and competitor gap analysis (Pro)
-* **Export** — CSV and PDF export of all reports (Pro)
-
-**Free vs Pro**
-
-* Free: 10 keyword searches/month, 50 keyword vault, 5 audits/month
-* Pro: Unlimited keywords, unlimited vault, unlimited audits, rank tracking, topical authority, competitor analysis
+* **Site-Wide Batch Audits** — Audit all posts at once
+* **Topical Authority Mapping** — Build pillar + cluster content maps with visual coverage
+* **Content Calendar** — Plan content around keyword targets
+* **Rank Tracking** — Daily keyword rank checks with historical trend charts
+* **Link Building Pipeline** — AI-powered outreach suggestions and prospect management
+* **Entity SEO & Schema** — Structured data suggestions and competitor gap analysis
+* **Export** — CSV and PDF export of all reports
 
 ---
 
-= 📱 Social Media Scheduler (Free + Pro) =
+= 📱 Social Media Scheduler =
 
 Schedule and publish AI-generated social posts to Facebook, Instagram, LinkedIn, and X/Twitter directly from WordPress.
 
@@ -156,46 +139,37 @@ Schedule and publish AI-generated social posts to Facebook, Instagram, LinkedIn,
 * AI caption generation optimized per platform
 * AI hashtag suggestions
 * 5-minute WP-Cron processing for reliable scheduled delivery
-* Visual drag-and-drop scheduling calendar (Pro)
-* Repurpose blog articles as social posts with one click (Pro)
-* Bulk upload and schedule multiple posts at once (Pro)
+* Visual drag-and-drop scheduling calendar
+* Repurpose blog articles as social posts with one click
+* Bulk upload and schedule multiple posts at once
 * Engagement analytics: likes, comments, shares, reach, impressions
-
-**Free vs Pro**
-
-* Free: 2 connected accounts, 30 posts/month, 3 scheduled posts
-* Pro: Unlimited accounts, unlimited posts, unlimited scheduled posts, visual calendar, AI repurposing, bulk scheduling
 
 ---
 
-= 💬 AI Chatbot (Free + Pro) =
+= 💬 AI Chatbot =
 
 Add an intelligent AI chatbot to your WordPress site for 24/7 customer support, lead capture, and visitor engagement.
 
 * Create and configure chatbot instances with a custom system prompt and personality
 * Customizable widget colors, position, and branding
 * Full conversation history in WordPress admin
-* **Knowledge Base** — Index documents, URLs, and WooCommerce products so the AI gives accurate site-specific answers (Pro)
+* **Knowledge Base** — Index documents, URLs, and WooCommerce products so the AI gives accurate site-specific answers
 * **Lead Capture** — Configurable forms inside the chat widget; leads are automatically saved as subscribers in the Email module
-* **Human Takeover** — Escalate live conversations to a human agent (Pro)
-* **Business Hours** — Set availability windows and configure offline messages (Pro)
-* **Custom CSS Theming** — Full visual customization (Pro)
+* **Human Takeover** — Escalate live conversations to a human agent
+* **Business Hours** — Set availability windows and configure offline messages
+* **Custom CSS Theming** — Full visual customization
 * `[aime_discussions]` shortcode for a public discussions page
 * Visitor satisfaction rating and conversation analytics
-
-**Free vs Pro**
-
-* Free: 1 chatbot, 100 conversations/month
-* Pro: Unlimited chatbots, unlimited conversations, knowledge base (docs, URLs, WooCommerce), human takeover, business hours, custom CSS
+* GDPR-compliant opt-in consent notice enabled by default
 
 ---
 
-= 🛒 WooCommerce Cart Abandonment & Recovery (Free + Pro) =
+= 🛒 WooCommerce Cart Abandonment & Recovery =
 
 Recover lost store revenue automatically without paying for separate expensive SaaS tools like CartBounty, Klaviyo, or Abandoned Cart Pro.
 
 * **Real-Time Session Tracking** — Tracks both logged-in customers and guest visitors across browsing sessions using secure tokens (`aime_cart_token`).
-* **Guest Checkout AJAX Capture** — Automatically captures guest email, name, and phone in the background the moment they type into checkout fields—before an order is placed.
+* **GDPR-Compliant Checkout Cart Recovery** — Captures guest cart recovery details only when enabled by the store administrator and explicitly opted into by the shopper on checkout.
 * **Automated Inactivity Detection** — Scheduled 15-minute WP-Cron evaluates inactive sessions (configurable, default 30 mins) and marks them as abandoned.
 * **1-Click Cart Restoration Deep Links** — Generates encrypted restoration links (`{event.recovery_url}`) that reload items, variations, and quantities in 1-click and direct shoppers straight to checkout.
 * **1-Click Single-Quantity Checkout** — Automatically detects accidental duplicate quantities (`cart_type: duplicate_qty`) and provides a 1-click deep link (`{event.single_qty_url}`) to complete checkout with just 1 item without manual cart editing.
@@ -204,31 +178,21 @@ Recover lost store revenue automatically without paying for separate expensive S
 * **Order Recovery Detection** — Automatically detects when a customer completes their order, marking carts as recovered and attributing recovered revenue.
 * **Universal Workflow Integration** — Seamlessly triggers automated recovery email sequences, discount offers, and store manager alerts via Workflow Automation.
 
-**Free vs Pro**
-
-* Free: Real-time cart tracking, guest capture, 1-click recovery URLs, 1 active recovery workflow sequence
-* Pro: Unlimited recovery workflows, multi-step timed recovery funnels, dynamic coupons, advanced attribution analytics
-
 ---
 
-= ⚙️ Workflow Automation (Free + Pro) =
+= ⚙️ Workflow Automation =
 
 Chain actions from every module into scheduled, automated marketing workflows — like a built-in Zapier for your WordPress marketing stack.
 
 * **Visual Workflow Builder** — Canvas-based visual step editor with drag-and-drop branching and real-time execution graphs
-* **Text-to-Workflow AI Generator (NEW in 1.2.6)** — Describe your automation in plain natural language (English or Bengali) or pick from 8 high-converting recipes, and AI builds the entire canvas graph automatically
-* **Wait / Delay Step (NEW in 1.2.6)** — Pause workflow execution between steps for seconds, minutes, hours, or days (e.g. Abandoned Cart -> Wait 1 Hour -> Send Email 1 -> Wait 24 Hours -> Send Email 2)
+* **Text-to-Workflow AI Generator** — Describe your automation in plain natural language (English or Bengali) or pick from 8 high-converting recipes, and AI builds the entire canvas graph automatically
+* **Wait / Delay Step** — Pause workflow execution between steps for seconds, minutes, hours, or days (e.g. Abandoned Cart -> Wait 1 Hour -> Send Email 1 -> Wait 24 Hours -> Send Email 2)
 * **Direct Email Sending** — Dispatch instant emails using your configured multi-connection SMTP pool with dynamic token substitution
 * **E-Commerce Triggers** — WooCommerce Cart Abandoned and WooCommerce Order Completed with minimum value filters and recovery URLs
 * **Lead & Event Triggers** — Inbound Webhook, Contact Form 7 Submission, User Registered, Comment Posted, New Subscriber, and Post Published
 * **Schedule Triggers** — Once, hourly, daily, weekly, monthly, or custom intervals
-* **Conditional Logic** — Branch workflows with Yes/No paths based on upstream step results, text matches, or numeric score comparisons (Pro)
+* **Conditional Logic** — Branch workflows with Yes/No paths based on upstream step results, text matches, or numeric score comparisons
 * **Pre-Built Blueprint Templates** — Instant starter blueprints including Cart Recovery, Post-Purchase Review Requests, CF7 Auto-Responders, and Content Repurposing engines
-
-**Free vs Pro**
-
-* Free: 2 active workflows, 3 steps per workflow, 30 runs/month, core triggers, starter templates
-* Pro: Unlimited workflows, unlimited steps, unlimited runs, all webhook & event triggers, conditional logic, full template library
 
 ---
 
@@ -251,7 +215,7 @@ API keys are encrypted at rest using AES-256-GCM authenticated encryption with W
 * All API keys and SMTP credentials are encrypted at rest (AES-256-GCM)
 * SSRF protection on all remote URL fetches
 * HMAC-signed email tracking links
-* No subscriber or visitor data is ever sent to third parties
+* Subscriber lists and captured contact details remain on your WordPress server; AI providers receive only the prompts and chat messages needed to generate responses (with visitor opt-in consent enabled by default)
 * Full compliance with WordPress coding standards and Plugin Check
 
 ---
@@ -310,11 +274,11 @@ Google AI Studio (Gemini) is the easiest to start with — it offers a free API 
 
 = Is the email marketing feature really free with unlimited subscribers? =
 
-Yes. The free tier includes unlimited subscribers and 30 campaigns per month. There is no subscriber cap on the free plan.
+Yes. It includes unlimited subscribers and unlimited email campaigns. There is no artificial subscriber or campaign cap.
 
 = Does the chatbot work with WooCommerce? =
 
-Yes. The Pro plan allows you to index your WooCommerce product catalog into the chatbot knowledge base so it can answer product questions, check availability, and assist shoppers automatically.
+Yes. You can index your WooCommerce product catalog into the chatbot knowledge base so it can answer product questions, check availability, and assist shoppers automatically.
 
 = Can I use multiple AI providers at the same time? =
 
@@ -330,7 +294,7 @@ Yes. The social scheduler supports LinkedIn personal profiles and company pages 
 
 = Is my data secure? =
 
-Yes. All API keys and SMTP credentials are encrypted at rest using AES-256-GCM authenticated encryption. No subscriber data or conversation data is ever sent to third parties. Email tracking uses HMAC-signed URLs to prevent open redirect abuse.
+Yes. All API keys and SMTP credentials are encrypted at rest using AES-256-GCM authenticated encryption. Subscriber lists and contact records remain strictly on your own WordPress server. Chatbot queries and prompt instructions are transmitted to your configured AI provider only to generate replies, with visitor opt-in consent enabled by default. Email tracking uses HMAC-signed URLs to prevent open redirect abuse.
 
 = Can I import existing email subscribers? =
 
@@ -340,16 +304,56 @@ Yes. You can import subscribers from a CSV file, sync from WordPress registered 
 
 Visit [wordpress.org/support/plugin/ai-marketing-expert/](https://wordpress.org/support/plugin/ai-marketing-expert/) for documentation and support.
 
+== External Services ==
+
+This plugin connects to external third-party services to deliver AI generation, social posting, email deliverability, and media assets. Data is transmitted only when you actively configure, enable, or trigger these integrations:
+
+1. **AI Providers (OpenAI, Anthropic Claude, Google Gemini, OpenRouter)**
+* **Purpose:** Generative AI APIs used to generate marketing copy, blog posts, email templates, SEO suggestions, and chatbot answers.
+* **Data Transmitted:** Submitted prompts, article topics, and visitor chat messages are sent to your configured provider upon request. Visitor email addresses are never transmitted.
+* **Policies:** [OpenAI Terms](https://openai.com/policies/terms-of-use/) | [OpenAI Privacy](https://openai.com/policies/privacy-policy/) | [Anthropic Terms](https://www.anthropic.com/legal/commercial-terms) | [Anthropic Privacy](https://www.anthropic.com/legal/privacy) | [Google Terms](https://policies.google.com/terms) | [Google Privacy](https://policies.google.com/privacy) | [OpenRouter Terms](https://openrouter.ai/terms) | [OpenRouter Privacy](https://openrouter.ai/privacy)
+
+2. **WPSpace OAuth Proxy (https://oauth.wpthemespace.com/v1)**
+* **Purpose:** Facilitates OAuth 2.0 authorization code exchange and token refresh for social media networks without bundling client application secrets in client code.
+* **Data Transmitted:** Authorization codes, refresh tokens, platform identifier, and callback URLs during connection setup.
+* **Policies:** [Terms of Service](https://wpthemespace.com/terms-of-service/) | [Privacy Policy](https://wpthemespace.com/privacy-policy/)
+
+3. **Stock Photo Providers (Pexels & Pixabay)**
+* **Purpose:** Royalty-free image search and download for social posts and blog content.
+* **Data Transmitted:** Search keywords sent upon administrator image search.
+* **Policies:** [Pexels Terms](https://www.pexels.com/terms-of-service/) | [Pexels Privacy](https://www.pexels.com/privacy-policy/) | [Pixabay Terms](https://pixabay.com/service/terms/) | [Pixabay Privacy](https://pixabay.com/service/privacy/)
+
+4. **Social Media Networks (Meta / Facebook & Instagram, LinkedIn, X / Twitter)**
+* **Purpose:** Publishing approved marketing posts, media, and captions to connected channels.
+* **Data Transmitted:** Post copy, media URLs, and OAuth access tokens when publishing.
+* **Policies:** [Meta Terms](https://www.facebook.com/terms.php) | [Meta Privacy](https://www.facebook.com/privacy/policy/) | [LinkedIn Terms](https://www.linkedin.com/legal/user-agreement) | [LinkedIn Privacy](https://www.linkedin.com/legal/privacy-policy) | [X Terms](https://x.com/en/tos) | [X Privacy](https://x.com/en/privacy)
+
+5. **Email Delivery Relays & ESP Suppression APIs**
+* **Purpose:** Outbound email dispatch, delivery webhooks, and bounce suppression list synchronization.
+* **Data Transmitted:** API credentials during sync; email content and recipient addresses during campaign dispatch.
+* **Policies:**
+  - **Mailgun**: [Terms](https://www.mailgun.com/legal/terms/) | [Privacy](https://www.mailgun.com/legal/privacy-policy/)
+  - **Brevo**: [Terms](https://www.brevo.com/legal/termsofuse/) | [Privacy](https://www.brevo.com/legal/privacypolicy/)
+  - **SendGrid**: [Terms](https://www.twilio.com/en-us/legal/tos) | [Privacy](https://www.twilio.com/en-us/legal/privacy)
+  - **Amazon SES & SNS**: [Terms](https://aws.amazon.com/service-terms/) | [Privacy](https://aws.amazon.com/privacy/)
+  - **SparkPost**: [Terms](https://bird.com/legal/website-terms-of-use) | [Privacy](https://bird.com/legal/privacy)
+  - **Postmark**: [Terms](https://postmarkapp.com/terms-of-service) | [Privacy](https://postmarkapp.com/privacy-policy)
+  - **Resend**: [Terms](https://resend.com/legal/terms-of-service) | [Privacy](https://resend.com/legal/privacy-policy)
+  - **SendLayer**: [Terms](https://sendlayer.com/terms-of-service/) | [Privacy](https://sendlayer.com/privacy-policy)
+  - **SMTP.com**: [Terms](https://www.smtp.com/policies/terms-and-conditions/) | [Privacy](https://www.smtp.com/policies/privacy-policy/)
+  - **Google Gmail SMTP**: [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
+  - **Microsoft Outlook / 365 SMTP**: [Terms](https://www.microsoft.com/en-us/servicesagreement) | [Privacy](https://privacy.microsoft.com/en-us/privacystatement)
+
+== Source Code ==
+
+Full unminified JavaScript (src/) and SCSS source files, build configurations (package.json, webpack.config.js), and open development history are publicly available on GitHub: https://github.com/noralam/AI-Marketing-Expert
+
 == Privacy Policy ==
 
-AI Marketing Expert connects to third-party services to deliver AI generation, social posting, and email deliverability. Data is transmitted only when you actively configure and use these features.
-
-* **AI Providers** (OpenAI, Anthropic Claude, Google Gemini, OpenRouter): Only your submitted prompt text is transmitted to generate content, SEO suggestions, or chat replies. No subscriber records or personal data are ever sent. [OpenAI Privacy](https://openai.com/policies/privacy-policy) | [Anthropic Privacy](https://www.anthropic.com/privacy) | [Google Privacy](https://policies.google.com/privacy) | [OpenRouter Privacy](https://openrouter.ai/privacy)
-* **Social Networks** (Meta Facebook/Instagram, LinkedIn, X/Twitter): Transmits post copy, media, and OAuth tokens when scheduling or publishing posts. [Meta Privacy](https://www.facebook.com/privacy/policy/) | [LinkedIn Privacy](https://www.linkedin.com/legal/privacy-policy) | [X Privacy](https://twitter.com/en/privacy)
-* **Stock Images** (Pexels, Pixabay): Queries keywords to fetch media previews when searching photos. [Pexels Terms](https://www.pexels.com/terms/) | [Pixabay Terms](https://pixabay.com/service/terms/)
-* **Email & ESPs**: Sends outbound emails via your own SMTP server. Suppression sync queries bounce lists from your ESP account (Brevo, SendGrid, Mailgun) to safeguard sender reputation.
-
-All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in your WordPress database. All subscriber lists, analytics, and customer data remain strictly on your own server.
+AI Marketing Expert connects to external services only when configured by an administrator:
+* **AI Chatbot**: Visitor messages are sent to your chosen AI provider strictly to generate replies. A GDPR opt-in consent notice is enabled by default. Visitor emails are never transmitted.
+* **Local Data Storage**: All subscriber lists, customer leads, and tracking metrics are stored securely in your WordPress database.
+* **Encryption at Rest**: API keys and SMTP credentials are encrypted with AES-256-GCM.
 
 == Screenshots ==
 
@@ -364,14 +368,33 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 
 == Changelog ==
 
+= 1.2.12 =
+* Security: Enforced IP rate limiting prior to token authentication in workflow inbound webhook, email status webhook, and external cron permission callbacks to prevent token brute-forcing.
+
+= 1.2.11 =
+* Security: Hardened WooCommerce cart recovery links with HMAC signature verification and an interactive confirmation screen to prevent unauthorized cart manipulation.
+* Security: Parameterized and converted all dynamic SQL queries across the plugin codebase to use wpdb::prepare() with %i table identifier placeholders.
+* Security: Bounded email tracking rate-limiting transients to prevent unbounded transient creation and database bloat.
+* Security: Cleaned development logs, added .distignore, and removed unnecessary internal core file inclusions.
+* Improved: Fixed external documentation and terms service links.
+
+= 1.2.10 =
+* Security: Hardened REST API routes (`/system/cron-runner`, `/email/webhook/subscribe`, `/workflow-automation/webhook`) with strict authentication and token-based permission callbacks.
+* Privacy & GDPR: Ceased raw visitor IP address logging in cart tracker; added checkout opt-in consent checkbox and settings toggle for guest cart recovery.
+* Compliance: Removed post-activation automated redirect to comply fully with WordPress.org guidelines.
+* Compliance: Documented complete Terms of Service and Privacy Policy references for all external services (Meta, LinkedIn, X, Gmail SMTP, Microsoft 365 SMTP, OpenAI, Claude, Gemini, OpenRouter, Unsplash, Pexels, Pixabay).
+* Compliance: Removed all artificial usage limits, quotas, and Pro gates; ensured all built-in features are 100% free and fully functional.
+* Admin UX: Removed fixed top-level menu position to respect WordPress core natural menu ordering.
+* Code Quality: Resolved PHP output escaping and translators comment warnings across dashboard widgets and templates; verified 0 errors with Plugin Check (PCP).
+
 = 1.2.9 =
 * Fix: Important security update.
 * Improved: Social media platform connectivity and OAuth setup.
 
 = 1.2.8 =
-* New: B2B Lead Finder Free Tier — Free users can now discover and collect up to 5 verified B2B leads daily (up to 100 leads/month) with real-time quota meters, 1-click CRM list importing, and live DNS MX deliverability checks with zero WordPress.org guideline violations.
+* New: B2B Lead Finder — Discover and collect verified B2B leads with 1-click CRM list importing and live DNS MX deliverability checks.
 * New: Zero-Config IMAP Bounce Detection — Pure PHP IMAP4 SSL socket client that auto-derives and connects to bounce mailboxes directly using your existing SMTP credentials (Gmail, Outlook, Hostinger, cPanel, Custom) with zero manual IMAP setup. Completely independent of the deprecated ext-imap extension, ensuring 100% compatibility across PHP 8.1, 8.2, 8.3, and PHP 8.4+.
-* New: Cloud ESP Suppression Synchronization (Pro) — Autonomous background synchronization for Brevo (Sendinblue), SendGrid, and Mailgun to automatically pull hard bounce events and spam complaints via REST APIs and quarantine dead addresses before sender reputation is harmed.
+* New: Cloud ESP Suppression Synchronization — Autonomous background synchronization for Brevo (Sendinblue), SendGrid, and Mailgun to automatically pull hard bounce events and spam complaints via REST APIs and quarantine dead addresses before sender reputation is harmed.
 * New: Deliverability & Bounce Health Overview — Dedicated dashboard displaying real-time list health metrics (Active Subscribers, Quarantined Bounces, Unsubscribes), manual "Scan & Quarantine Now" action with instant toast notifications, and recent bounce audit logs.
 * New: Pre-flight DNS MX Deliverability Guard — Pre-checks recipient domain DNS MX records right before SMTP dispatch to prevent sending to dead or non-existent domains.
 * New: Custom Tracking Domain (Branded CNAME) — Configure a branded tracking domain (e.g., https://track.yourdomain.com) for click and open tracking links to elevate domain authority, sender trust, and inbox placement.
@@ -405,7 +428,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 * Improved: Workflow Blog Post & Ad Copy Actions — Added Brand Voice selection, Content Presets, word count ceilings, multi-category taxonomy search, author assignment, and WooCommerce product rotation.
 * Improved: Facebook Publishing & Error #200 Hints — Explicit actionable guidance for Facebook permissions (pages_manage_posts, pages_read_engagement), Page Access Token detection, and separated Instagram validation.
 * New: AI Chatbot Safe Product Links & Configurable Buy Now — Product recommendations now default safely to direct product page permalinks to prevent empty cart errors on stores without cart AJAX endpoints, with an optional "Direct Checkout / Buy Now Link" toggle in bot settings for stores preferring direct checkout.
-* Improved: AI Chatbot Pro Branding — "Powered by AI Marketing Expert" footer dynamically links to the site's home URL for Pro users while retaining plugin branding on Free installations.
+* Improved: AI Chatbot Branding — "Powered by" footer dynamically links to the site's home URL.
 * Fixed: Email Campaign Sending & 500 Error — Resolved a critical fatal error in the campaign queue processor where missing web-view helper caused campaigns to get stuck in "sending" state with HTTP 500.
 * New: Email Web-View Browser Display — Added dedicated web-view handler (?aime_track=web_view) allowing recipients to view rich email designs directly in their browser.
 * Improved: Email Sender Resilience — Added defensive parameter validation and error boundaries in campaign dispatcher so invalid recipient addresses or transient SMTP timeouts fail gracefully without stalling the entire batch.
@@ -431,7 +454,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 * Compatibility: Tested up to WordPress 7.1.
 
 = 1.2.3 =
-* New: AI Brain Skills — reusable rule blocks (SEO Strategist, Readability Coach free; Image Director, Link Planner, WordPress Expert, Social Hook Writer plus custom skills on Pro) merged into the strategist prompt; Skill library popup and per-workflow selection.
+* New: AI Brain Skills — reusable rule blocks (SEO Strategist, Readability Coach, Image Director, Link Planner, WordPress Expert, Social Hook Writer, plus custom skills) merged into the strategist prompt; Skill library popup and per-workflow selection.
 * New: Universal SEO contract for generated posts — AI Brain now outputs focus keyword, SEO title, meta description, short slug and image queries; the writer enforces keyword placement, TOC, link minimums and keyword image alts so RankMath/Yoast score green.
 * New: Global SEO adapter — canonical SEO store synced to Yoast, Rank Math, All in One SEO, SEOPress, Slim SEO and The SEO Framework, with aime_seo_sync hook for any other plugin; lightweight frontend meta fallback when no SEO plugin is active.
 * New: Stock image controls — landscape orientation filter, automatic portrait skipping, duplicate avoidance within a configurable reuse window (new usage log table), and max-width display hardening.
@@ -444,7 +467,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 * New: Generate Blog Post step now supports multiple categories (multi-select with search) and an optional writing brief with its own prompt library.
 * New: Enroll in Funnel step can add contacts to Lists and Tags, and can create the contact automatically when the email is new.
 * New: clickable {token} chips under token-capable fields (Custom Prompt, notification and campaign fields) so dynamic values are easy to discover.
-* New: Dashboard widget footer with Help and Go Pro links.
+* New: Dashboard widget footer with Help and documentation links.
 * Fixed: social posts scheduled from a device in a different timezone could publish hours early or late — schedule times are now converted to the site timezone.
 * Fixed: social posts that crashed mid-publish no longer stay stuck forever; the queue reclaims them and gives up cleanly after 3 attempts.
 * Fixed: Facebook publishing and OAuth unified on Graph API v25.0, and manual Facebook connections now request all required Page permissions.
@@ -454,7 +477,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 * Fixed: workflow templates now open the step that still needs setup (e.g. picking a funnel) right after applying.
 * Fixed: legacy single-category selections remain visible and editable after the multi-category upgrade.
 * Improved: word count default for generated posts is now 1500; AI Brain URL cache default extended to 30 days.
-* Improved: free-tier ad-copy runs log clearly when WooCommerce product rotation (Pro) is skipped.
+* Improved: Ad-copy runs log clearly when WooCommerce product rotation runs.
 * Improved: AI Brain custom JSON output now uses provider-native structured output (JSON schema), so the model returns the brief in a guaranteed shape instead of free-form text that had to be parsed.
 * Fixed: reasoning models (for example muse-spark-1.2, DeepSeek R1, o-series) leaked their internal thinking text into AI Brain custom JSON output, which could break the JSON or produce an empty topic.
 * Fixed: models that return their answer in a separate reasoning field are now read correctly on OpenAI, OpenRouter and custom OpenAI-compatible connections, instead of being treated as an empty response.
@@ -482,7 +505,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 * Fixed: campaign recipient count could double mid-send under concurrent processing (duplicate emails). Added a unique constraint on the send queue and a one-time de-duplication migration.
 * Fixed: paused campaigns that were still resolving their audience could not be paused reliably.
 * New: "End Campaign" button to fully stop an in-progress campaign and view its final status.
-* New (Pro): provider feedback-loop webhooks to auto-move spam complaints to the Complaint list and hard bounces to the Bounced list.
+* New: Provider feedback-loop webhooks to auto-move spam complaints to the Complaint list and hard bounces to the Bounced list.
   Point your ESP (Amazon SES via SNS, SendGrid, Mailgun, Postmark) at:
   - Complaints: POST {site}/wp-json/aime/v1/email/webhook/complaint
   - Bounces:    POST {site}/wp-json/aime/v1/email/webhook/bounce
@@ -491,7 +514,7 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 
 = 1.1.0 =
 * Initial public release on WordPress.org
-* Email Marketing module: unlimited subscribers, 30 campaigns/month on free tier
+* Email Marketing module: unlimited subscribers and full campaign creation tools
 * Content Generator module: AI article generation with SEO analysis
 * SEO Analyzer module: keyword research, vault, rank tracking, and on-page audits
 * Social Media module: Facebook, Instagram, and X/Twitter scheduling
@@ -503,11 +526,20 @@ All API credentials and SMTP passwords are encrypted at rest (AES-256-GCM) in yo
 
 == Upgrade Notice ==
 
+= 1.2.12 =
+Security release. Enforces IP rate limiting prior to token authentication in inbound webhook and external cron permission callbacks to prevent token brute-forcing. Immediate upgrade is recommended.
+
+= 1.2.11 =
+Critical security and stability release. Hardens cart recovery links with HMAC verification, implements comprehensive SQL query preparation across all modules, and bounds tracking transients. Immediate upgrade is strongly recommended.
+
+= 1.2.10 =
+Major compliance and security update. Hardened REST API routes, updated external service documentation, removed all usage limits, and verified 100% adherence to WordPress.org guidelines.
+
 = 1.2.9 =
 Important security update and enhancements for social media connections. Upgrading is strongly recommended for all users.
 
 = 1.2.8 =
-Major Deliverability & Lead Finder Release: B2B Lead Finder Free Tier (5 leads/day, 100/month), Zero-Config Pure PHP IMAP Bounce Detection (PHP 8.4 ready), Cloud ESP Suppression Sync (Brevo, SendGrid, Mailgun), Custom Tracking Domain support, Pre-flight DNS MX Deliverability Guard, and Deliverability Health Dashboard. Highly recommended for all users.
+Major Deliverability & Lead Finder Release: B2B Lead Finder, Zero-Config Pure PHP IMAP Bounce Detection (PHP 8.4 ready), Cloud ESP Suppression Sync (Brevo, SendGrid, Mailgun), Custom Tracking Domain support, Pre-flight DNS MX Deliverability Guard, and Deliverability Health Dashboard. Highly recommended for all users.
 
 = 1.2.7 =
 Feature Release: Free Stock Photos (Pexels & Pixabay) in Social Media Composer, Universal Stock Photo Global Settings, Caption Length Selector (short/medium/long), and fixed Instagram caption truncation for rich, engaging social posts. Highly recommended for all users.

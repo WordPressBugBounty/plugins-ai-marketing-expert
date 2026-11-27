@@ -18,7 +18,7 @@ class BacklinkController {
 
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$table = $wpdb->prefix . 'aime_seo_backlinks';
 
 		$page     = max( 1, (int) $request->get_param( 'page' ) );
 		$per_page = min( 100, max( 1, (int) ( $request->get_param( 'per_page' ) ?: 20 ) ) );
@@ -42,17 +42,20 @@ class BacklinkController {
 
 		if ( ! empty( $values ) ) {
 			$total = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_backlinks WHERE {$where_sql}",
+				"SELECT COUNT(*) FROM %i WHERE {$where_sql}",
+				$table,
 				...$values
 			) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_backlinks WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i WHERE {$where_sql} ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				$table,
 				...array_merge( $values, array( $per_page, $offset ) )
 			) );
 		} else {
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_backlinks" );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $table ) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT * FROM {$p}aime_seo_backlinks ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				"SELECT * FROM %i ORDER BY created_at DESC LIMIT %d OFFSET %d",
+				$table,
 				$per_page,
 				$offset
 			) );
@@ -68,19 +71,6 @@ class BacklinkController {
 	}
 
 	public function store( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( aime_limit_reached( 'seo_backlink_prospects', SeoModule::get_backlink_count() ) ) {
-			$limit = aime_free_limits()['seo_backlink_prospects'] ?? 10;
-			return new \WP_REST_Response( array(
-				'success' => false,
-				'message' => sprintf(
-					/* translators: %d: backlink prospect limit on the free plan */
-					__( 'Free plan allows %d link prospects. Delete one or upgrade to Pro for an unlimited pipeline.', 'ai-marketing-expert' ),
-					$limit
-				),
-				'limit_reached' => true,
-			), 403 );
-		}
-
 		global $wpdb;
 		$p = $wpdb->prefix;
 
@@ -104,7 +94,8 @@ class BacklinkController {
 			), 400 );
 		}
 
-		$wpdb->insert( "{$p}aime_seo_backlinks", $data );
+		$table = $wpdb->prefix . 'aime_seo_backlinks';
+		$wpdb->insert( $table, $data );
 		$id = $wpdb->insert_id;
 
 		if ( ! $id ) {
@@ -115,7 +106,8 @@ class BacklinkController {
 		}
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_backlinks WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$table,
 			$id
 		) );
 
@@ -124,11 +116,12 @@ class BacklinkController {
 
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$table = $wpdb->prefix . 'aime_seo_backlinks';
+		$id    = (int) $request->get_param( 'id' );
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_backlinks WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$table,
 			$id
 		) );
 
@@ -144,11 +137,12 @@ class BacklinkController {
 
 	public function update( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$table = $wpdb->prefix . 'aime_seo_backlinks';
+		$id    = (int) $request->get_param( 'id' );
 
 		$exists = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$p}aime_seo_backlinks WHERE id = %d",
+			"SELECT id FROM %i WHERE id = %d",
+			$table,
 			$id
 		) );
 
@@ -205,10 +199,11 @@ class BacklinkController {
 			$data['acquired_at'] = sanitize_text_field( $acquired ) ?: null;
 		}
 
-		$wpdb->update( "{$p}aime_seo_backlinks", $data, array( 'id' => $id ) );
+		$wpdb->update( $table, $data, array( 'id' => $id ) );
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_backlinks WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$table,
 			$id
 		) );
 
@@ -217,10 +212,9 @@ class BacklinkController {
 
 	public function destroy( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
 		$id = (int) $request->get_param( 'id' );
 
-		$deleted = $wpdb->delete( "{$p}aime_seo_backlinks", array( 'id' => $id ) );
+		$deleted = $wpdb->delete( $wpdb->prefix . 'aime_seo_backlinks', array( 'id' => $id ) );
 
 		if ( ! $deleted ) {
 			return new \WP_REST_Response( array(
@@ -233,24 +227,9 @@ class BacklinkController {
 	}
 
 	/**
-	 * AI-generate outreach email. Free plan is metered.
+	 * AI-generate outreach email.
 	 */
 	public function generate_outreach( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			$limit = aime_free_limits()['seo_outreach_monthly'] ?? 3;
-			if ( SeoModule::get_monthly_feature_count( 'outreach_generate' ) >= $limit ) {
-				return new \WP_REST_Response( array(
-					'success' => false,
-					'message' => sprintf(
-						/* translators: %d: monthly outreach generation limit on the free plan */
-						__( 'Free plan allows %d AI outreach emails per month. Upgrade to Pro for unlimited outreach.', 'ai-marketing-expert' ),
-						$limit
-					),
-					'limit_reached' => true,
-				), 403 );
-			}
-		}
-
 		$backlink_id = absint( $request->get_param( 'backlink_id' ) );
 		$context     = sanitize_textarea_field( $request->get_param( 'context' ) ?? '' );
 
@@ -264,10 +243,6 @@ class BacklinkController {
 		$service = new LinkBuildingService();
 		$result  = $service->generate_outreach_email( $backlink_id, $context );
 
-		if ( $result['success'] && ! aime_has_pro() ) {
-			SeoModule::increment_monthly_feature( 'outreach_generate' );
-		}
-
 		return new \WP_REST_Response( $result, $result['success'] ? 200 : 500 );
 	}
 
@@ -277,7 +252,6 @@ class BacklinkController {
 	public function backlink_usage(): \WP_REST_Response {
 		return new \WP_REST_Response( array(
 			'success' => true,
-			'is_pro'  => aime_has_pro(),
 			'usage'   => array(
 				'prospects' => aime_usage_payload( 'seo_backlink_prospects', SeoModule::get_backlink_count() ),
 				'outreach'  => aime_usage_payload( 'seo_outreach_monthly', SeoModule::get_monthly_feature_count( 'outreach_generate' ) ),

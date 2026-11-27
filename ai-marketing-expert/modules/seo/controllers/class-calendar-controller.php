@@ -18,7 +18,8 @@ class CalendarController {
 
 	public function index( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$cal_table = $wpdb->prefix . 'aime_seo_calendar';
+		$key_table = $wpdb->prefix . 'aime_seo_keywords';
 
 		$page     = max( 1, (int) $request->get_param( 'page' ) );
 		$per_page = min( 100, max( 1, (int) ( $request->get_param( 'per_page' ) ?: 50 ) ) );
@@ -44,17 +45,22 @@ class CalendarController {
 
 		if ( ! empty( $values ) ) {
 			$total = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT COUNT(*) FROM {$p}aime_seo_calendar c WHERE {$where_sql}",
+				"SELECT COUNT(*) FROM %i c WHERE {$where_sql}",
+				$cal_table,
 				...$values
 			) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT c.*, k.keyword as keyword_name FROM {$p}aime_seo_calendar c LEFT JOIN {$p}aime_seo_keywords k ON c.keyword_id = k.id WHERE {$where_sql} ORDER BY c.planned_date ASC, c.created_at DESC LIMIT %d OFFSET %d",
+				"SELECT c.*, k.keyword as keyword_name FROM %i c LEFT JOIN %i k ON c.keyword_id = k.id WHERE {$where_sql} ORDER BY c.planned_date ASC, c.created_at DESC LIMIT %d OFFSET %d",
+				$cal_table,
+				$key_table,
 				...array_merge( $values, array( $per_page, $offset ) )
 			) );
 		} else {
-			$total = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_seo_calendar" );
+			$total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i", $cal_table ) );
 			$items = $wpdb->get_results( $wpdb->prepare(
-				"SELECT c.*, k.keyword as keyword_name FROM {$p}aime_seo_calendar c LEFT JOIN {$p}aime_seo_keywords k ON c.keyword_id = k.id ORDER BY c.planned_date ASC, c.created_at DESC LIMIT %d OFFSET %d",
+				"SELECT c.*, k.keyword as keyword_name FROM %i c LEFT JOIN %i k ON c.keyword_id = k.id ORDER BY c.planned_date ASC, c.created_at DESC LIMIT %d OFFSET %d",
+				$cal_table,
+				$key_table,
 				$per_page,
 				$offset
 			) );
@@ -70,19 +76,6 @@ class CalendarController {
 	}
 
 	public function store( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( aime_limit_reached( 'seo_calendar_items', SeoModule::get_calendar_count() ) ) {
-			$limit = aime_free_limits()['seo_calendar_items'] ?? 10;
-			return new \WP_REST_Response( array(
-				'success' => false,
-				'message' => sprintf(
-					/* translators: %d: calendar item limit on the free plan */
-					__( 'Free plan allows %d calendar items. Delete one or upgrade to Pro for an unlimited calendar.', 'ai-marketing-expert' ),
-					$limit
-				),
-				'limit_reached' => true,
-			), 403 );
-		}
-
 		global $wpdb;
 		$p = $wpdb->prefix;
 
@@ -106,7 +99,8 @@ class CalendarController {
 			), 400 );
 		}
 
-		$wpdb->insert( "{$p}aime_seo_calendar", $data );
+		$cal_table = $wpdb->prefix . 'aime_seo_calendar';
+		$wpdb->insert( $cal_table, $data );
 		$id = $wpdb->insert_id;
 
 		if ( ! $id ) {
@@ -117,7 +111,8 @@ class CalendarController {
 		}
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_calendar WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$cal_table,
 			$id
 		) );
 
@@ -126,11 +121,16 @@ class CalendarController {
 
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$cal_table = $wpdb->prefix . 'aime_seo_calendar';
+		$key_table = $wpdb->prefix . 'aime_seo_keywords';
+		$top_table = $wpdb->prefix . 'aime_seo_topics';
+		$id        = (int) $request->get_param( 'id' );
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT c.*, k.keyword as keyword_name, t.name as topic_name FROM {$p}aime_seo_calendar c LEFT JOIN {$p}aime_seo_keywords k ON c.keyword_id = k.id LEFT JOIN {$p}aime_seo_topics t ON c.topic_id = t.id WHERE c.id = %d",
+			"SELECT c.*, k.keyword as keyword_name, t.name as topic_name FROM %i c LEFT JOIN %i k ON c.keyword_id = k.id LEFT JOIN %i t ON c.topic_id = t.id WHERE c.id = %d",
+			$cal_table,
+			$key_table,
+			$top_table,
 			$id
 		) );
 
@@ -146,11 +146,12 @@ class CalendarController {
 
 	public function update( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = (int) $request->get_param( 'id' );
+		$cal_table = $wpdb->prefix . 'aime_seo_calendar';
+		$id        = (int) $request->get_param( 'id' );
 
 		$exists = $wpdb->get_var( $wpdb->prepare(
-			"SELECT id FROM {$p}aime_seo_calendar WHERE id = %d",
+			"SELECT id FROM %i WHERE id = %d",
+			$cal_table,
 			$id
 		) );
 
@@ -193,10 +194,11 @@ class CalendarController {
 			}
 		}
 
-		$wpdb->update( "{$p}aime_seo_calendar", $data, array( 'id' => $id ) );
+		$wpdb->update( $cal_table, $data, array( 'id' => $id ) );
 
 		$item = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM {$p}aime_seo_calendar WHERE id = %d",
+			"SELECT * FROM %i WHERE id = %d",
+			$cal_table,
 			$id
 		) );
 
@@ -205,10 +207,9 @@ class CalendarController {
 
 	public function destroy( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
 		$id = (int) $request->get_param( 'id' );
 
-		$deleted = $wpdb->delete( "{$p}aime_seo_calendar", array( 'id' => $id ) );
+		$deleted = $wpdb->delete( $wpdb->prefix . 'aime_seo_calendar', array( 'id' => $id ) );
 
 		if ( ! $deleted ) {
 			return new \WP_REST_Response( array(
@@ -221,38 +222,10 @@ class CalendarController {
 	}
 
 	/**
-	 * AI-generate content calendar. Free plan is metered.
+	 * AI-generate content calendar.
 	 */
 	public function generate_calendar( \WP_REST_Request $request ): \WP_REST_Response {
 		$max_items = null;
-
-		if ( ! aime_has_pro() ) {
-			$gen_limit = aime_free_limits()['seo_calendar_generate_monthly'] ?? 1;
-			if ( SeoModule::get_monthly_feature_count( 'calendar_generate' ) >= $gen_limit ) {
-				return new \WP_REST_Response( array(
-					'success' => false,
-					'message' => sprintf(
-						/* translators: %d: monthly calendar generation limit on the free plan */
-						__( 'Free plan allows %d AI calendar generation per month. Upgrade to Pro for unlimited generations.', 'ai-marketing-expert' ),
-						$gen_limit
-					),
-					'limit_reached' => true,
-				), 403 );
-			}
-
-			$max_items = aime_limit_remaining( 'seo_calendar_items', SeoModule::get_calendar_count() );
-			if ( ! $max_items ) {
-				return new \WP_REST_Response( array(
-					'success' => false,
-					'message' => sprintf(
-						/* translators: %d: calendar item limit on the free plan */
-						__( 'You have reached the free plan limit of %d calendar items. Delete some items or upgrade to Pro before generating a calendar.', 'ai-marketing-expert' ),
-						aime_free_limits()['seo_calendar_items'] ?? 10
-					),
-					'limit_reached' => true,
-				), 403 );
-			}
-		}
 
 		$niche     = sanitize_text_field( $request->get_param( 'niche' ) ?? '' );
 		$weeks     = min( 12, max( 1, absint( $request->get_param( 'weeks' ) ?: 4 ) ) );
@@ -268,10 +241,6 @@ class CalendarController {
 		$service = new ContentCalendarService();
 		$result  = $service->generate_calendar( $niche, $weeks, $frequency, $max_items );
 
-		if ( $result['success'] && ! aime_has_pro() ) {
-			SeoModule::increment_monthly_feature( 'calendar_generate' );
-		}
-
 		return new \WP_REST_Response( $result, $result['success'] ? 200 : 500 );
 	}
 
@@ -281,7 +250,6 @@ class CalendarController {
 	public function calendar_usage(): \WP_REST_Response {
 		return new \WP_REST_Response( array(
 			'success' => true,
-			'is_pro'  => aime_has_pro(),
 			'usage'   => array(
 				'items'    => aime_usage_payload( 'seo_calendar_items', SeoModule::get_calendar_count() ),
 				'generate' => aime_usage_payload( 'seo_calendar_generate_monthly', SeoModule::get_monthly_feature_count( 'calendar_generate' ) ),

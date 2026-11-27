@@ -42,47 +42,39 @@ class KnowledgeIndexer {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
-		$is_pro = aime_has_pro();
-		$limits = aime_free_limits();
-		$limit  = $is_pro ? 9999 : ( $limits['chatbot_knowledge_pages'] ?? 50 );
-
-		// Get current index count.
-		$current = (int) $wpdb->get_var( $wpdb->prepare(
-			"SELECT COUNT(*) FROM {$p}aime_chatbot_knowledge WHERE bot_id = %d AND type = 'wp_content'",
-			$bot_id
-		) );
-
-		$remaining = max( 0, $limit - $current );
-		if ( 0 === $remaining ) {
-			return array(
-				'indexed' => 0,
-				'skipped' => 0,
-				'errors'  => array( __( 'Page/post limit reached.', 'ai-marketing-expert' ) ),
-			);
-		}
+		$batch_limit = 200;
 
 		// Get published posts/pages not yet indexed.
-		$already_indexed = $wpdb->get_col( $wpdb->prepare(
-			"SELECT source_id FROM {$p}aime_chatbot_knowledge WHERE bot_id = %d AND type = 'wp_content' AND source_id IS NOT NULL",
-			$bot_id
-		) );
+		$knowledge_table = $p . 'aime_chatbot_knowledge';
+		$already_indexed = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT source_id FROM %i WHERE bot_id = %d AND type = 'wp_content' AND source_id IS NOT NULL",
+				$knowledge_table,
+				$bot_id
+			)
+		);
 
-		$exclude = ! empty( $already_indexed ) ? implode( ',', array_map( 'absint', $already_indexed ) ) : '0';
+		$exclude_ids  = array_values( array_filter( array_map( 'absint', (array) $already_indexed ) ) );
+		$exclude_ids  = ! empty( $exclude_ids ) ? $exclude_ids : array( 0 );
+		$ex_holders   = implode( ', ', array_fill( 0, count( $exclude_ids ), '%d' ) );
 
-		// Filter by post type or default to both posts+pages.
-		$post_types = $post_type ? "'" . esc_sql( $post_type ) . "'" : "'post','page'";
+		$type_list    = $post_type ? array( sanitize_key( $post_type ) ) : array( 'post', 'page' );
+		$type_holders = implode( ', ', array_fill( 0, count( $type_list ), '%s' ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$posts = $wpdb->get_results( $wpdb->prepare(
-			"SELECT ID, post_title, post_content, post_excerpt, post_type
-			 FROM {$wpdb->posts}
-			 WHERE post_status = 'publish'
-			   AND post_type IN ({$post_types})
-			   AND ID NOT IN ({$exclude})
-			 ORDER BY post_date DESC
-			 LIMIT %d",
-			$remaining
-		) );
+		$args = array_merge( array( $wpdb->posts ), $type_list, $exclude_ids, array( $batch_limit ) );
+
+		$posts = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT ID, post_title, post_content, post_excerpt, post_type
+				 FROM %i
+				 WHERE post_status = 'publish'
+				   AND post_type IN ({$type_holders})
+				   AND ID NOT IN ({$ex_holders})
+				 ORDER BY post_date DESC
+				 LIMIT %d",
+				...$args
+			)
+		);
 
 		$indexed = 0;
 		$errors  = array();
@@ -129,7 +121,7 @@ class KnowledgeIndexer {
 	}
 
 	/* ══════════════════════════════════════════════════════
-	 *  WooCommerce Products (Pro only)
+	 *  WooCommerce Products
 	 * ══════════════════════════════════════════════════════ */
 
 	private function index_woo_products( int $bot_id ): array {
@@ -144,22 +136,31 @@ class KnowledgeIndexer {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
-		$already_indexed = $wpdb->get_col( $wpdb->prepare(
-			"SELECT source_id FROM {$p}aime_chatbot_knowledge WHERE bot_id = %d AND type = 'woo_product' AND source_id IS NOT NULL",
-			$bot_id
-		) );
+		$knowledge_table = $p . 'aime_chatbot_knowledge';
+		$already_indexed = $wpdb->get_col(
+			$wpdb->prepare(
+				"SELECT source_id FROM %i WHERE bot_id = %d AND type = 'woo_product' AND source_id IS NOT NULL",
+				$knowledge_table,
+				$bot_id
+			)
+		);
 
-		$exclude = ! empty( $already_indexed ) ? implode( ',', array_map( 'absint', $already_indexed ) ) : '0';
+		$exclude_ids = array_values( array_filter( array_map( 'absint', (array) $already_indexed ) ) );
+		$exclude_ids = ! empty( $exclude_ids ) ? $exclude_ids : array( 0 );
+		$ex_holders  = implode( ', ', array_fill( 0, count( $exclude_ids ), '%d' ) );
+		$args        = array_merge( array( $wpdb->posts ), $exclude_ids );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$products = $wpdb->get_results(
-			"SELECT ID, post_title, post_content, post_excerpt
-			 FROM {$wpdb->posts}
-			 WHERE post_status = 'publish'
-			   AND post_type = 'product'
-			   AND ID NOT IN ({$exclude})
-			 ORDER BY post_date DESC
-			 LIMIT 500"
+			$wpdb->prepare(
+				"SELECT ID, post_title, post_content, post_excerpt
+				 FROM %i
+				 WHERE post_status = 'publish'
+				   AND post_type = 'product'
+				   AND ID NOT IN ({$ex_holders})
+				 ORDER BY post_date DESC
+				 LIMIT 500",
+				...$args
+			)
 		);
 
 		$indexed = 0;
@@ -232,17 +233,21 @@ class KnowledgeIndexer {
 		$now        = current_time( 'mysql', true );
 
 		// 1. Find all bots that already have this post indexed.
-		$existing = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, bot_id FROM {$p}aime_chatbot_knowledge WHERE source_id = %d AND type = %s",
-			$post_id,
-			$type
-		) );
+		$knowledge_table = $p . 'aime_chatbot_knowledge';
+		$existing        = $wpdb->get_results(
+			$wpdb->prepare(
+				'SELECT id, bot_id FROM %i WHERE source_id = %d AND type = %s',
+				$knowledge_table,
+				$post_id,
+				$type
+			)
+		);
 
 		if ( ! empty( $existing ) ) {
 			foreach ( $existing as $entry ) {
 				if ( $text ) {
 					$wpdb->update(
-						"{$p}aime_chatbot_knowledge",
+						$knowledge_table,
 						array(
 							'content'         => $text,
 							'status'          => 'active',
@@ -259,7 +264,7 @@ class KnowledgeIndexer {
 				} else {
 					// Content empty — deactivate.
 					$wpdb->update(
-						"{$p}aime_chatbot_knowledge",
+						$knowledge_table,
 						array( 'status' => 'inactive', 'updated_at' => $now ),
 						array( 'id' => $entry->id )
 					);
@@ -273,18 +278,28 @@ class KnowledgeIndexer {
 			return;
 		}
 
-		$active_bot_ids = $wpdb->get_col( "SELECT id FROM {$p}aime_chatbot_bots WHERE status = 'active'" );
+		$bots_table     = $p . 'aime_chatbot_bots';
+		$active_bot_ids = $wpdb->get_col(
+			$wpdb->prepare(
+				'SELECT id FROM %i WHERE status = %s',
+				$bots_table,
+				'active'
+			)
+		);
 		if ( empty( $active_bot_ids ) ) {
 			return;
 		}
 
 		foreach ( $active_bot_ids as $bot_id ) {
-			$already = (int) $wpdb->get_var( $wpdb->prepare(
-				"SELECT id FROM {$p}aime_chatbot_knowledge WHERE bot_id = %d AND source_id = %d AND type = %s LIMIT 1",
-				$bot_id,
-				$post_id,
-				$type
-			) );
+			$already = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT id FROM %i WHERE bot_id = %d AND source_id = %d AND type = %s LIMIT 1',
+					$knowledge_table,
+					$bot_id,
+					$post_id,
+					$type
+				)
+			);
 
 			if ( ! $already ) {
 				$wpdb->insert(

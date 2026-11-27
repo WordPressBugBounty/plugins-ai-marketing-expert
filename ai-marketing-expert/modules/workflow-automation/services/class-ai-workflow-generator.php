@@ -78,7 +78,7 @@ class AiWorkflowGenerator {
 		$social_table = $wpdb->prefix . 'aime_social_accounts';
 		$connected_social = array();
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $social_table ) ) === $social_table ) {
-			$connected_social = (array) $wpdb->get_col( "SELECT DISTINCT platform FROM {$social_table} WHERE status = 'connected'" );
+			$connected_social = (array) $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT platform FROM %i WHERE status = 'connected'", $social_table ) );
 		}
 
 		$system_prompt = "You are an expert Marketing Automation Architect for WordPress.
@@ -185,6 +185,15 @@ Your job is to translate the user's natural language goal into a strictly valid,
 				return $fallback;
 			}
 			return $response;
+		}
+
+		if ( is_array( $response ) && empty( $response['success'] ) ) {
+			$err_msg  = ! empty( $response['message'] ) ? (string) $response['message'] : ( ! empty( $response['error'] ) ? (string) $response['error'] : __( 'AI provider failed to generate the workflow.', 'ai-marketing-expert' ) );
+			$fallback = self::match_fallback_recipe( $user_prompt, $brand_voice_id );
+			if ( $fallback ) {
+				return $fallback;
+			}
+			return new \WP_Error( 'ai_generation_failed', $err_msg );
 		}
 
 		$raw_content = trim( (string) ( $response['content'] ?? '' ) );

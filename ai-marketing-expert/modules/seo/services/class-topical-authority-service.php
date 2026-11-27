@@ -25,7 +25,7 @@ class TopicalAuthorityService {
 	 * Creates pillar topics, cluster topics, and internal linking suggestions,
 	 * then saves them to the database.
 	 *
-	 * @param int|null $max_topics Cap on saved topics (free plan), or null for unlimited.
+	 * @param int|null $max_topics Optional cap on saved topics, or null for unlimited.
 	 */
 	public function generate_topical_map( string $niche, string $pillar_topic, ?int $max_topics = null ): array {
 		$focus = $pillar_topic ?: $niche;
@@ -200,7 +200,6 @@ class TopicalAuthorityService {
 			'content_brief'     => sanitize_textarea_field( $topic['brief'] ?? '' ),
 			'word_count_target' => absint( $topic['word_count_target'] ?? 1500 ),
 			'priority'          => min( 5, max( 1, absint( $topic['priority'] ?? 3 ) ) ),
-			'is_pro'            => aime_has_pro() ? 1 : 0,
 		) );
 
 		return $wpdb->insert_id ?: null;

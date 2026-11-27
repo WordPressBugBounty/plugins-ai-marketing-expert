@@ -110,8 +110,8 @@ class JobQueue {
 		global $wpdb;
 
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $job_id ), ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $job_id ), ARRAY_A );
 
 		return $row ? self::format_job( $row ) : null;
 	}
@@ -124,8 +124,8 @@ class JobQueue {
 
 		$limit = max( 1, min( 100, $limit ) );
 		$table = self::table();
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY id DESC LIMIT %d", $limit ), ARRAY_A );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i ORDER BY id DESC LIMIT %d', $table, $limit ), ARRAY_A );
 
 		return array_map( array( __CLASS__, 'format_job' ), (array) $rows );
 	}
@@ -142,28 +142,31 @@ class JobQueue {
 		$deadline = time() + self::WORKER_SECONDS;
 
 		while ( time() < $deadline ) {
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$candidate = (int) $wpdb->get_var( "SELECT id FROM {$table} WHERE status = 'pending' ORDER BY id ASC LIMIT 1" );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$candidate = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE status = %s ORDER BY id ASC LIMIT 1', $table, 'pending' ) );
 			if ( ! $candidate ) {
 				break; // Nothing pending.
 			}
 
 			// Atomic claim: only one worker can flip this row to processing.
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 			$claimed = $wpdb->query( $wpdb->prepare(
-				"UPDATE {$table}
-				SET status = 'processing', started_at = %s, attempts = attempts + 1
-				WHERE id = %d AND status = 'pending'",
+				'UPDATE %i
+				SET status = %s, started_at = %s, attempts = attempts + 1
+				WHERE id = %d AND status = %s',
+				$table,
+				'processing',
 				current_time( 'mysql', true ),
-				$candidate
+				$candidate,
+				'pending'
 			) );
 
 			if ( ! $claimed ) {
 				continue; // Another worker took it; try the next one.
 			}
 
-			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			$job = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $candidate ), ARRAY_A );
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$job = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $candidate ), ARRAY_A );
 
 			if ( ! $job ) {
 				break;
@@ -173,8 +176,8 @@ class JobQueue {
 		}
 
 		// More work left? Chain another worker run.
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$pending = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table} WHERE status = 'pending'" );
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$pending = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $table, 'pending' ) );
 		if ( $pending > 0 && ! wp_next_scheduled( self::CRON_HOOK ) ) {
 			wp_schedule_single_event( time() + 5, self::CRON_HOOK );
 		}
@@ -244,19 +247,26 @@ class JobQueue {
 		$table  = self::table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - self::STALE_SECONDS );
 
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->query( $wpdb->prepare(
-			"UPDATE {$table} SET status = 'pending'
-			WHERE status = 'processing' AND started_at < %s AND attempts < %d",
+			'UPDATE %i SET status = %s
+			WHERE status = %s AND started_at < %s AND attempts < %d',
+			$table,
+			'pending',
+			'processing',
 			$cutoff,
 			self::MAX_ATTEMPTS
 		) );
 
 		$wpdb->query( $wpdb->prepare(
-			"UPDATE {$table}
-			SET status = 'failed', error = 'Job timed out.', completed_at = %s
-			WHERE status = 'processing' AND started_at < %s AND attempts >= %d",
+			'UPDATE %i
+			SET status = %s, error = %s, completed_at = %s
+			WHERE status = %s AND started_at < %s AND attempts >= %d',
+			$table,
+			'failed',
+			'Job timed out.',
 			current_time( 'mysql', true ),
+			'processing',
 			$cutoff,
 			self::MAX_ATTEMPTS
 		) );
@@ -277,9 +287,10 @@ class JobQueue {
 		$table  = self::table();
 		$cutoff = gmdate( 'Y-m-d H:i:s', time() - $retention * DAY_IN_SECONDS );
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$wpdb->query( $wpdb->prepare(
-			"DELETE FROM {$table} WHERE status IN ('done','failed') AND created_at < %s",
+			'DELETE FROM %i WHERE status IN (\'done\',\'failed\') AND created_at < %s',
+			$table,
 			$cutoff
 		) );
 	}

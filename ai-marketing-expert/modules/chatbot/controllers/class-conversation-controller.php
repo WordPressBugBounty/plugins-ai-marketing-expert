@@ -55,37 +55,33 @@ class ConversationController {
 			$args[] = $like;
 		}
 
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$msg_table  = $p . 'aime_chatbot_messages';
+		$bot_table  = $p . 'aime_chatbot_bots';
+
 		// Only real chats: the visitor must have written at least one message.
 		$where .= " AND EXISTS (
-			SELECT 1 FROM {$p}aime_chatbot_messages mv
+			SELECT 1 FROM {$msg_table} mv
 			WHERE mv.conversation_id = c.id AND mv.sender_type = 'visitor'
 		)";
 
-		// Free tier: limit to last 7 days.
-		if ( ! aime_has_pro() ) {
-			$where .= ' AND c.created_at >= %s';
-			$args[] = gmdate( 'Y-m-d H:i:s', strtotime( '-7 days' ) );
-		}
-
-		$count_sql = "SELECT COUNT(*) FROM {$p}aime_chatbot_conversations c {$where}";
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-		$total = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
+		$count_sql = "SELECT COUNT(*) FROM {$conv_table} c {$where}";
+		$total     = (int) ( $args ? $wpdb->get_var( $wpdb->prepare( $count_sql, ...$args ) ) : $wpdb->get_var( $count_sql ) );
 
 		$query = "SELECT c.id, c.bot_id, c.visitor_id, c.visitor_name, c.visitor_email,
 					c.status, c.agent_id, c.lead_captured, c.satisfaction_rating,
 					c.source, c.page_url, c.is_public, c.started_at, c.ended_at, c.created_at,
 					b.name AS bot_name,
-					(SELECT COUNT(*) FROM {$p}aime_chatbot_messages m WHERE m.conversation_id = c.id AND m.sender_type != 'system') AS message_count,
-					(SELECT m2.content FROM {$p}aime_chatbot_messages m2 WHERE m2.conversation_id = c.id AND m2.sender_type != 'system' ORDER BY m2.id DESC LIMIT 1) AS last_message
-				  FROM {$p}aime_chatbot_conversations c
-				  LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
+					(SELECT COUNT(*) FROM {$msg_table} m WHERE m.conversation_id = c.id AND m.sender_type != 'system') AS message_count,
+					(SELECT m2.content FROM {$msg_table} m2 WHERE m2.conversation_id = c.id AND m2.sender_type != 'system' ORDER BY m2.id DESC LIMIT 1) AS last_message
+				  FROM {$conv_table} c
+				  LEFT JOIN {$bot_table} b ON b.id = c.bot_id
 				  {$where}
 				  ORDER BY c.updated_at DESC
 				  LIMIT %d OFFSET %d";
 		$args[] = $per_page;
 		$args[] = $offset;
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$items = $wpdb->get_results( $wpdb->prepare( $query, ...$args ) );
 
 		return new \WP_REST_Response( array(
@@ -103,22 +99,38 @@ class ConversationController {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$bot_table  = $p . 'aime_chatbot_bots';
+		$msg_table  = $p . 'aime_chatbot_messages';
+
 		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
 		$items = $wpdb->get_results(
-			"SELECT c.id, c.bot_id, c.visitor_id, c.visitor_name, c.visitor_email,
-				c.status, c.agent_id, c.lead_captured, c.page_url, c.updated_at,
-				b.name AS bot_name,
-				(SELECT COUNT(*) FROM {$p}aime_chatbot_messages m WHERE m.conversation_id = c.id AND m.is_read = 0 AND m.sender_type = 'visitor') AS unread_count,
-				(SELECT m2.content FROM {$p}aime_chatbot_messages m2 WHERE m2.conversation_id = c.id AND m2.sender_type != 'system' ORDER BY m2.id DESC LIMIT 1) AS last_message
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
-			 WHERE c.status IN ('active','human_takeover')
-			 AND EXISTS (
-				SELECT 1 FROM {$p}aime_chatbot_messages mv
-				WHERE mv.conversation_id = c.id AND mv.sender_type = 'visitor'
-			 )
-			 ORDER BY c.updated_at DESC
-			 LIMIT 100"
+			$wpdb->prepare(
+				'SELECT c.id, c.bot_id, c.visitor_id, c.visitor_name, c.visitor_email,
+					c.status, c.agent_id, c.lead_captured, c.page_url, c.updated_at,
+					b.name AS bot_name,
+					(SELECT COUNT(*) FROM %i m WHERE m.conversation_id = c.id AND m.is_read = 0 AND m.sender_type = %s) AS unread_count,
+					(SELECT m2.content FROM %i m2 WHERE m2.conversation_id = c.id AND m2.sender_type != %s ORDER BY m2.id DESC LIMIT 1) AS last_message
+				 FROM %i c
+				 LEFT JOIN %i b ON b.id = c.bot_id
+				 WHERE c.status IN (%s,%s)
+				 AND EXISTS (
+					SELECT 1 FROM %i mv
+					WHERE mv.conversation_id = c.id AND mv.sender_type = %s
+				 )
+				 ORDER BY c.updated_at DESC
+				 LIMIT 100',
+				$msg_table,
+				'visitor',
+				$msg_table,
+				'system',
+				$conv_table,
+				$bot_table,
+				'active',
+				'human_takeover',
+				$msg_table,
+				'visitor'
+			)
 		);
 
 		return new \WP_REST_Response( $items ?: array() );
@@ -128,14 +140,18 @@ class ConversationController {
 
 	public function show( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$bot_table  = $wpdb->prefix . 'aime_chatbot_bots';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
+		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
 			"SELECT c.*, b.name AS bot_name
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
+			 FROM %i c
+			 LEFT JOIN %i b ON b.id = c.bot_id
 			 WHERE c.id = %d",
+			$conv_table,
+			$bot_table,
 			$id
 		) );
 
@@ -148,9 +164,10 @@ class ConversationController {
 		// Get all messages except system messages.
 		$conversation->messages = $wpdb->get_results( $wpdb->prepare(
 			"SELECT id, sender_type, sender_id, content, content_type, metadata, is_read, created_at
-			 FROM {$p}aime_chatbot_messages
+			 FROM %i
 			 WHERE conversation_id = %d AND sender_type != 'system'
 			 ORDER BY created_at ASC",
+			$msg_table,
 			$id
 		) );
 
@@ -161,7 +178,7 @@ class ConversationController {
 
 		// Mark visitor messages as read.
 		$wpdb->update(
-			"{$p}aime_chatbot_messages",
+			$msg_table,
 			array( 'is_read' => 1 ),
 			array(
 				'conversation_id' => $id,
@@ -173,21 +190,16 @@ class ConversationController {
 		return new \WP_REST_Response( $conversation );
 	}
 
-	/* ── HUMAN TAKEOVER (Pro) ────────────────────────── */
+	/* ── HUMAN TAKEOVER ─────────────────────────────── */
 
 	public function takeover( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array(
-				'message' => __( 'Human takeover requires Pro.', 'ai-marketing-expert' ),
-			), 403 );
-		}
-
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id, status FROM {$p}aime_chatbot_conversations WHERE id = %d",
+			"SELECT id, status FROM %i WHERE id = %d",
+			$conv_table,
 			$id
 		) );
 
@@ -234,11 +246,13 @@ class ConversationController {
 
 	public function close( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
+		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id, status FROM {$p}aime_chatbot_conversations WHERE id = %d",
+			"SELECT id, status FROM %i WHERE id = %d",
+			$conv_table,
 			$id
 		) );
 
@@ -248,7 +262,7 @@ class ConversationController {
 
 		$now = current_time( 'mysql', true );
 		$wpdb->update(
-			"{$p}aime_chatbot_conversations",
+			$conv_table,
 			array(
 				'status'     => 'closed',
 				'ended_at'   => $now,
@@ -258,7 +272,7 @@ class ConversationController {
 		);
 
 		// Insert system message.
-		$wpdb->insert( "{$p}aime_chatbot_messages", array(
+		$wpdb->insert( $msg_table, array(
 			'conversation_id' => $id,
 			'sender_type'     => 'system',
 			'content'         => __( 'Conversation has been closed.', 'ai-marketing-expert' ),
@@ -273,48 +287,52 @@ class ConversationController {
 
 	public function destroy( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
+		$id         = absint( $request->get_param( 'id' ) );
 
-		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM {$p}aime_chatbot_conversations WHERE id = %d", $id ) );
+		$existing = $wpdb->get_row( $wpdb->prepare( "SELECT id FROM %i WHERE id = %d", $conv_table, $id ) );
 		if ( ! $existing ) {
 			return new \WP_REST_Response( array( 'message' => __( 'Conversation not found.', 'ai-marketing-expert' ) ), 404 );
 		}
 
 		// Delete messages.
-		$wpdb->delete( "{$p}aime_chatbot_messages", array( 'conversation_id' => $id ) );
+		$wpdb->delete( $msg_table, array( 'conversation_id' => $id ) );
 
 		// Delete conversation.
-		$wpdb->delete( "{$p}aime_chatbot_conversations", array( 'id' => $id ) );
+		$wpdb->delete( $conv_table, array( 'id' => $id ) );
 
 		return new \WP_REST_Response( array( 'message' => __( 'Conversation deleted.', 'ai-marketing-expert' ) ) );
 	}
 
-	/* ── EXPORT conversations (Pro) ──────────────────── */
+	/* ── EXPORT conversations ────────────────────────── */
 
 	public function export( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array(
-				'message' => __( 'Exporting conversations requires Pro.', 'ai-marketing-expert' ),
-			), 403 );
-		}
-
 		global $wpdb;
 		$p    = $wpdb->prefix;
 		$rows = array();
 
+		$conv_table = $p . 'aime_chatbot_conversations';
+		$bot_table  = $p . 'aime_chatbot_bots';
+		$msg_table  = $p . 'aime_chatbot_messages';
+
 		$conversations = $wpdb->get_results(
-			"SELECT c.id, c.visitor_name, c.visitor_email, c.status, c.source,
-					c.lead_captured, c.satisfaction_rating, c.created_at, c.ended_at,
-					b.name AS bot_name
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
-			 ORDER BY c.created_at DESC"
+			$wpdb->prepare(
+				'SELECT c.id, c.visitor_name, c.visitor_email, c.status, c.source,
+						c.lead_captured, c.satisfaction_rating, c.created_at, c.ended_at,
+						b.name AS bot_name
+				 FROM %i c
+				 LEFT JOIN %i b ON b.id = c.bot_id
+				 ORDER BY c.created_at DESC',
+				$conv_table,
+				$bot_table
+			)
 		);
 
 		foreach ( $conversations as $conv ) {
 			$messages = $wpdb->get_results( $wpdb->prepare(
-				"SELECT sender_type, content, created_at FROM {$p}aime_chatbot_messages WHERE conversation_id = %d ORDER BY created_at ASC",
+				"SELECT sender_type, content, created_at FROM %i WHERE conversation_id = %d ORDER BY created_at ASC",
+				$msg_table,
 				$conv->id
 			) );
 
@@ -347,22 +365,20 @@ class ConversationController {
 	/* ── EXPORT SINGLE — single conversation CSV ─────── */
 
 	public function export_single( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array(
-				'message' => __( 'Exporting conversations requires Pro.', 'ai-marketing-expert' ),
-			), 403 );
-		}
-
 		$id = absint( $request->get_param( 'id' ) );
 
 		global $wpdb;
-		$p = $wpdb->prefix;
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$bot_table  = $wpdb->prefix . 'aime_chatbot_bots';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
 			"SELECT c.*, b.name AS bot_name
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
+			 FROM %i c
+			 LEFT JOIN %i b ON b.id = c.bot_id
 			 WHERE c.id = %d",
+			$conv_table,
+			$bot_table,
 			$id
 		) );
 
@@ -371,7 +387,8 @@ class ConversationController {
 		}
 
 		$messages = $wpdb->get_results( $wpdb->prepare(
-			"SELECT sender_type, content, created_at FROM {$p}aime_chatbot_messages WHERE conversation_id = %d ORDER BY created_at ASC",
+			"SELECT sender_type, content, created_at FROM %i WHERE conversation_id = %d ORDER BY created_at ASC",
+			$msg_table,
 			$id
 		) );
 
@@ -400,18 +417,8 @@ class ConversationController {
 		}
 
 		$action = sanitize_text_field( $request->get_param( 'action' ) );
-		if ( in_array( $action, array( 'make_public', 'make_private' ), true ) && ! aime_has_pro() ) {
-			return new \WP_REST_Response( array(
-				'message' => __( 'Public discussions requires Pro.', 'ai-marketing-expert' ),
-			), 403 );
-		}
 
 		if ( 'export_leads' === $action ) {
-			if ( ! aime_has_pro() ) {
-				return new \WP_REST_Response( array(
-					'message' => __( 'Exporting leads requires Pro.', 'ai-marketing-expert' ),
-				), 403 );
-			}
 			return $this->export_leads_csv( $ids );
 		}
 
@@ -419,24 +426,23 @@ class ConversationController {
 		$count  = count( $ids );
 		$ph     = implode( ',', array_fill( 0, $count, '%d' ) );
 
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
+
 		switch ( $action ) {
 			case 'delete':
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_chatbot_messages WHERE conversation_id IN ({$ph})", ...$ids ) );
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				$wpdb->query( $wpdb->prepare( "DELETE FROM {$p}aime_chatbot_conversations WHERE id IN ({$ph})", ...$ids ) );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE conversation_id IN ({$ph})", $msg_table, ...$ids ) );
+				$wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$ph})", $conv_table, ...$ids ) );
 				break;
 
 			case 'close':
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				$wpdb->query( $wpdb->prepare(
-					"UPDATE {$p}aime_chatbot_conversations SET status = 'closed', ended_at = %s, updated_at = %s WHERE id IN ({$ph})",
-					$now, $now, ...$ids
+					"UPDATE %i SET status = 'closed', ended_at = %s, updated_at = %s WHERE id IN ({$ph})",
+					$conv_table, $now, $now, ...$ids
 				) );
 				// Insert system message for each.
 				foreach ( $ids as $cid ) {
-					$wpdb->insert( "{$p}aime_chatbot_messages", array(
+					$wpdb->insert( $msg_table, array(
 						'conversation_id' => $cid,
 						'sender_type'     => 'system',
 						'content'         => __( 'Conversation has been closed.', 'ai-marketing-expert' ),
@@ -447,17 +453,17 @@ class ConversationController {
 				break;
 
 			case 'make_public':
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				$wpdb->query( $wpdb->prepare(
-					"UPDATE {$p}aime_chatbot_conversations SET is_public = 1 WHERE id IN ({$ph})",
+					"UPDATE %i SET is_public = 1 WHERE id IN ({$ph})",
+					$conv_table,
 					...$ids
 				) );
 				break;
 
 			case 'make_private':
-				// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 				$wpdb->query( $wpdb->prepare(
-					"UPDATE {$p}aime_chatbot_conversations SET is_public = 0 WHERE id IN ({$ph})",
+					"UPDATE %i SET is_public = 0 WHERE id IN ({$ph})",
+					$conv_table,
 					...$ids
 				) );
 				break;
@@ -472,7 +478,7 @@ class ConversationController {
 		) );
 	}
 
-	/* ── EXPORT LEADS from selected conversations (Pro) ── */
+	/* ── EXPORT LEADS from selected conversations ────────── */
 
 	/**
 	 * Build a leads CSV from the selected conversation IDs.
@@ -485,18 +491,20 @@ class ConversationController {
 	 */
 	private function export_leads_csv( array $ids ): \WP_REST_Response {
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$ph = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$bot_table  = $wpdb->prefix . 'aime_chatbot_bots';
+		$ph         = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
 		$conversations = $wpdb->get_results( $wpdb->prepare(
 			"SELECT c.id, c.visitor_name, c.visitor_email, c.metadata, c.page_url,
 					c.status, c.created_at, b.name AS bot_name
-			 FROM {$p}aime_chatbot_conversations c
-			 LEFT JOIN {$p}aime_chatbot_bots b ON b.id = c.bot_id
+			 FROM %i c
+			 LEFT JOIN %i b ON b.id = c.bot_id
 			 WHERE c.id IN ({$ph})
 			   AND (c.lead_captured = 1 OR (c.visitor_email IS NOT NULL AND c.visitor_email <> ''))
 			 ORDER BY c.created_at DESC",
+			$conv_table,
+			$bot_table,
 			...$ids
 		) );
 
@@ -535,21 +543,16 @@ class ConversationController {
 		) );
 	}
 
-	/* ── TOGGLE PUBLIC visibility (Pro) ──────────────── */
+	/* ── TOGGLE PUBLIC visibility ───────────────────── */
 
 	public function toggle_public( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array(
-				'message' => __( 'Public discussions requires Pro.', 'ai-marketing-expert' ),
-			), 403 );
-		}
-
 		global $wpdb;
-		$p  = $wpdb->prefix;
-		$id = absint( $request->get_param( 'id' ) );
+		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
-			"SELECT id, is_public FROM {$p}aime_chatbot_conversations WHERE id = %d",
+			"SELECT id, is_public FROM %i WHERE id = %d",
+			$conv_table,
 			$id
 		) );
 
@@ -559,7 +562,7 @@ class ConversationController {
 
 		$new_value = $conversation->is_public ? 0 : 1;
 		$wpdb->update(
-			"{$p}aime_chatbot_conversations",
+			$conv_table,
 			array( 'is_public' => $new_value ),
 			array( 'id' => $id )
 		);
@@ -589,10 +592,13 @@ class ConversationController {
 		}
 
 		$leads = $wpdb->get_results(
-			"SELECT DISTINCT visitor_name, visitor_email, started_at
-			   FROM {$conv_table}
-			  WHERE (lead_captured = 1 OR (visitor_email IS NOT NULL AND visitor_email != ''))
-			    AND visitor_email != ''"
+			$wpdb->prepare(
+				'SELECT DISTINCT visitor_name, visitor_email, started_at
+				   FROM %i
+				  WHERE (lead_captured = 1 OR (visitor_email IS NOT NULL AND visitor_email != ""))
+				    AND visitor_email != ""',
+				$conv_table
+			)
 		);
 
 		if ( empty( $leads ) ) {

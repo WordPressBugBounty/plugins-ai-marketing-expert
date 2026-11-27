@@ -25,9 +25,6 @@ class AiController {
 		$prompt      = sanitize_textarea_field( $request->get_param( 'prompt' ) );
 		$style       = sanitize_text_field( $request->get_param( 'style' ) ?: 'professional' );
 		$layout_mode = sanitize_text_field( $request->get_param( 'layout_mode' ) ?: 'table-safe' );
-		if ( ! aime_has_pro() && ( 'table-safe' === $layout_mode || in_array( $style, array( 'formal', 'humorous', 'minimalist' ), true ) ) ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Advanced AI tones and table-safe email layout are available in Pro.', 'ai-marketing-expert' ) ), 403 );
-		}
 
 		$layout_instruction = 'Use table-based email HTML only. Build the layout with email-safe tables, rows, and cells. Avoid div-based page structure. Use inline CSS only. Make it compatible with Gmail, Outlook, and mobile email clients.';
 
@@ -337,10 +334,6 @@ class AiController {
 	/* ── SCORE EMAIL CONTENT ─────────────────────────── */
 
 	public function score_content( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Content Scorer is available in Pro.', 'ai-marketing-expert' ) ), 403 );
-		}
-
 		$content = wp_kses_post( $request->get_param( 'content' ) );
 		$subject = sanitize_text_field( $request->get_param( 'subject' ) ?: '' );
 
@@ -371,31 +364,33 @@ class AiController {
 	/* ── SEND TIME OPTIMIZER ─────────────────────────── */
 
 	public function optimize_send_time( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Send Time Optimizer is available in Pro.', 'ai-marketing-expert' ) ), 403 );
-		}
-
 		global $wpdb;
 		$p = $wpdb->prefix;
 		$industry = sanitize_text_field( $request->get_param( 'industry' ) ?: 'general' );
 
+		$email_table = $p . 'aime_campaign_emails';
+
 		// Gather historical data for the AI.
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$opens_by_hour = $wpdb->get_results(
-			"SELECT HOUR(ce.updated_at) AS hour, COUNT(*) AS opens
-			 FROM {$p}aime_campaign_emails ce
-			 WHERE ce.is_open = 1
-			 GROUP BY HOUR(ce.updated_at)
-			 ORDER BY hour ASC"
+			$wpdb->prepare(
+				'SELECT HOUR(ce.updated_at) AS hour, COUNT(*) AS opens
+				 FROM %i ce
+				 WHERE ce.is_open = 1
+				 GROUP BY HOUR(ce.updated_at)
+				 ORDER BY hour ASC',
+				$email_table
+			)
 		);
 
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$opens_by_day = $wpdb->get_results(
-			"SELECT DAYNAME(ce.updated_at) AS day_name, COUNT(*) AS opens
-			 FROM {$p}aime_campaign_emails ce
-			 WHERE ce.is_open = 1
-			 GROUP BY DAYNAME(ce.updated_at)
-			 ORDER BY opens DESC"
+			$wpdb->prepare(
+				'SELECT DAYNAME(ce.updated_at) AS day_name, COUNT(*) AS opens
+				 FROM %i ce
+				 WHERE ce.is_open = 1
+				 GROUP BY DAYNAME(ce.updated_at)
+				 ORDER BY opens DESC',
+				$email_table
+			)
 		);
 
 		$has_data = ! empty( $opens_by_hour ) || ! empty( $opens_by_day );
@@ -503,23 +498,31 @@ class AiController {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
+		$camp_table  = $p . 'aime_campaigns';
+		$email_table = $p . 'aime_campaign_emails';
+
 		// Gather recent campaign performance.
-		// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 		$recent = $wpdb->get_results(
-			"SELECT c.id, c.title, c.status,
-				COUNT(ce.id) AS sent,
-				SUM(CASE WHEN ce.is_open = 1 THEN 1 ELSE 0 END) AS opened,
-				SUM(ce.click_counter) AS clicks
-			 FROM {$p}aime_campaigns c
-			 LEFT JOIN {$p}aime_campaign_emails ce ON ce.campaign_id = c.id
-			 WHERE c.status IN ('sent', 'working')
-			 GROUP BY c.id
-			 ORDER BY c.created_at DESC LIMIT 10"
+			$wpdb->prepare(
+				'SELECT c.id, c.title, c.status,
+					COUNT(ce.id) AS sent,
+					SUM(CASE WHEN ce.is_open = 1 THEN 1 ELSE 0 END) AS opened,
+					SUM(ce.click_counter) AS clicks
+				 FROM %i c
+				 LEFT JOIN %i ce ON ce.campaign_id = c.id
+				 WHERE c.status IN (%s, %s)
+				 GROUP BY c.id
+				 ORDER BY c.created_at DESC LIMIT 10',
+				$camp_table,
+				$email_table,
+				'sent',
+				'working'
+			)
 		);
 
-		$sub_count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_subscribers WHERE status = 'subscribed'" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$tags      = $wpdb->get_col( "SELECT title FROM {$p}aime_tags ORDER BY id DESC LIMIT 20" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$lists     = $wpdb->get_col( "SELECT title FROM {$p}aime_lists ORDER BY id DESC LIMIT 20" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sub_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_subscribers', 'subscribed' ) );
+		$tags      = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i ORDER BY id DESC LIMIT %d', $p . 'aime_tags', 20 ) );
+		$lists     = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i ORDER BY id DESC LIMIT %d', $p . 'aime_lists', 20 ) );
 
 		$data = "Recent campaigns: " . wp_json_encode( $recent ) . "\n"
 			. "Active subscribers: {$sub_count}\n"
@@ -609,9 +612,9 @@ class AiController {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
-		$existing = $wpdb->get_col( "SELECT title FROM {$p}aime_funnels LIMIT 20" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$tags     = $wpdb->get_col( "SELECT title FROM {$p}aime_tags ORDER BY id DESC LIMIT 20" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$lists    = $wpdb->get_col( "SELECT title FROM {$p}aime_lists ORDER BY id DESC LIMIT 20" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$existing = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i LIMIT %d', $p . 'aime_funnels', 20 ) );
+		$tags     = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i ORDER BY id DESC LIMIT %d', $p . 'aime_tags', 20 ) );
+		$lists    = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i ORDER BY id DESC LIMIT %d', $p . 'aime_lists', 20 ) );
 		$instruction = sanitize_textarea_field( $request->get_param( 'instruction' ) ?? '' );
 		$goal        = sanitize_text_field( $request->get_param( 'goal' ) ?? '' );
 		$trigger     = sanitize_key( $request->get_param( 'trigger' ) ?? '' );
@@ -647,18 +650,14 @@ class AiController {
 	/* ── SEGMENT SUGGESTIONS ─────────────────────────── */
 
 	public function segment_suggestions( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Segment Suggestions are available in Pro.', 'ai-marketing-expert' ) ), 403 );
-		}
-
 		global $wpdb;
 		$p = $wpdb->prefix;
 
-		$sub_count  = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_subscribers" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$tags       = $wpdb->get_col( "SELECT title FROM {$p}aime_tags" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$lists      = $wpdb->get_col( "SELECT title FROM {$p}aime_lists" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$statuses   = $wpdb->get_results( "SELECT status, COUNT(*) AS cnt FROM {$p}aime_subscribers GROUP BY status" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-		$cf         = $wpdb->get_col( "SELECT label FROM {$p}aime_custom_fields" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$sub_count  = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_subscribers' ) );
+		$tags       = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i', $p . 'aime_tags' ) );
+		$lists      = $wpdb->get_col( $wpdb->prepare( 'SELECT title FROM %i', $p . 'aime_lists' ) );
+		$statuses   = $wpdb->get_results( $wpdb->prepare( 'SELECT status, COUNT(*) AS cnt FROM %i GROUP BY status', $p . 'aime_subscribers' ) );
+		$cf         = $wpdb->get_col( $wpdb->prepare( 'SELECT label FROM %i', $p . 'aime_custom_fields' ) );
 
 		$prompt = "You are a CRM segmentation expert. Suggest useful subscriber segments.\n\n"
 			. "Total subscribers: {$sub_count}\n"
@@ -682,10 +681,6 @@ class AiController {
 	/* ── A/B TEST ANALYSIS ───────────────────────────── */
 
 	public function ab_test_analysis( \WP_REST_Request $request ): \WP_REST_Response {
-		if ( ! aime_has_pro() ) {
-			return new \WP_REST_Response( array( 'message' => __( 'A/B test analysis is available in Pro.', 'ai-marketing-expert' ) ), 403 );
-		}
-
 		global $wpdb;
 		$p  = $wpdb->prefix;
 		$id = absint( $request->get_param( 'id' ) );

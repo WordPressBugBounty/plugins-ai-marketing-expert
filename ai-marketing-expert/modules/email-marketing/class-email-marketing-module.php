@@ -310,14 +310,24 @@ class EmailMarketingModule extends Module {
 		$p = $wpdb->prefix;
 
 		$active_campaigns = (int) $wpdb->get_var(
-			"SELECT COUNT(*) FROM {$p}aime_campaigns WHERE type = 'campaign' AND status IN ('working', 'sending')"
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE type = %s AND status IN (%s, %s)',
+				$p . 'aime_campaigns',
+				'campaign',
+				'working',
+				'sending'
+			)
 		);
 		if ( $active_campaigns > 0 ) {
 			return true;
 		}
 
 		$pending_emails = (int) $wpdb->get_var(
-			"SELECT COUNT(*) FROM {$p}aime_campaign_emails WHERE status = 'pending'"
+			$wpdb->prepare(
+				'SELECT COUNT(*) FROM %i WHERE status = %s',
+				$p . 'aime_campaign_emails',
+				'pending'
+			)
 		);
 
 		return $pending_emails > 0;
@@ -370,15 +380,12 @@ class EmailMarketingModule extends Module {
 	}
 
 	public function run_b2b_lead_autopilot(): void {
-		if ( ! aime_has_pro() ) {
-			return;
-		}
 		$controller = new Controllers\SubscriberController();
 		$controller->run_scheduled_autopilot();
 	}
 
 	public function run_sync_esp_bounces(): void {
-		if ( ! aime_has_pro() || ! (bool) get_option( 'aime_auto_sync_esp', true ) ) {
+		if ( ! (bool) get_option( 'aime_auto_sync_esp', true ) ) {
 			return;
 		}
 		Services\CloudEspSyncService::sync_all();
@@ -403,7 +410,7 @@ class EmailMarketingModule extends Module {
 			)
 		);
 
-		// Scan bounce mailboxes (1 primary mailbox on Free, or all mailboxes on Pro).
+		// Scan bounce mailboxes across active SMTP connections.
 		if ( class_exists( 'WPSpace\AiMarketingExpert\ImapBounceService' ) ) {
 			\WPSpace\AiMarketingExpert\ImapBounceService::process_all_mailboxes();
 		}
@@ -416,14 +423,14 @@ class EmailMarketingModule extends Module {
 		$p = $wpdb->prefix;
 
 		return array(
-			'total_contacts'      => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_subscribers" ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			'active_contacts'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_subscribers WHERE status = %s", 'subscribed' ) ),
-			'total_campaigns'     => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_campaigns WHERE type = %s", 'campaign' ) ),
-			'emails_sent'         => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_campaign_emails WHERE status = %s", 'sent' ) ),
-			'total_automations'   => (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$p}aime_funnels WHERE status = %s", 'published' ) ),
-			'total_tags'          => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_tags" ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			'total_lists'         => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_lists" ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
-			'total_templates'     => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$p}aime_templates" ), // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			'total_contacts'      => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_subscribers' ) ),
+			'active_contacts'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_subscribers', 'subscribed' ) ),
+			'total_campaigns'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE type = %s', $p . 'aime_campaigns', 'campaign' ) ),
+			'emails_sent'         => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_campaign_emails', 'sent' ) ),
+			'total_automations'   => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s', $p . 'aime_funnels', 'published' ) ),
+			'total_tags'          => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_tags' ) ),
+			'total_lists'         => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_lists' ) ),
+			'total_templates'     => (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $p . 'aime_templates' ) ),
 			'open_rate'           => $this->calc_open_rate(),
 		);
 	}
@@ -448,26 +455,48 @@ class EmailMarketingModule extends Module {
 	 * @return bool True when the request should proceed; false when the
 	 *              rate limit has been hit (caller has already sent a 429).
 	 */
-	private function check_tracking_rate_limit( string $action, string $bucket_key ): bool {
-		$limits = array(
+	/**
+	 * Rate limit tracking endpoints strictly by client IP before any DB lookup,
+	 * and optionally by validated campaign_email ID after lookup.
+	 *
+	 * Never incorporates unvalidated user-supplied hash/token strings into
+	 * transient keys so unauthenticated callers cannot flood wp_options with
+	 * unbounded transient entries.
+	 *
+	 * @param string $action       Tracking action ('open'|'click').
+	 * @param int    $validated_id Optional validated campaign_email row ID (0 for IP-only check).
+	 * @return bool True when the request should proceed; false when rate limited (429 sent).
+	 */
+	private function check_tracking_rate_limit( string $action, int $validated_id = 0 ): bool {
+		$ip_limits = array(
+			'open'  => array( 120, MINUTE_IN_SECONDS ),
+			'click' => array( 120, MINUTE_IN_SECONDS ),
+		);
+		$recipient_limits = array(
 			'open'  => array( 30, MINUTE_IN_SECONDS ),
 			'click' => array( 60, MINUTE_IN_SECONDS ),
 		);
-		if ( ! isset( $limits[ $action ] ) ) {
+
+		if ( ! isset( $ip_limits[ $action ] ) ) {
 			return true;
 		}
-		list( $limit, $window ) = $limits[ $action ];
 
-		// REMOTE_ADDR only: proxy headers (X-Forwarded-For etc.) are client-controlled,
-		// so trusting them lets an attacker rotate fake IPs to bypass the rate limit.
 		$ip = '';
 		if ( ! empty( $_SERVER['REMOTE_ADDR'] ) ) {
 			$ip = sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) );
 		}
 
-		$key  = 'aime_track_' . $action . '_' . md5( $ip . '|' . $bucket_key );
-		$hit  = (int) get_transient( $key );
+		// 1. Bounded IP-only bucket (at most 1 transient per IP per action).
+		if ( 0 === $validated_id ) {
+			list( $limit, $window ) = $ip_limits[ $action ];
+			$key = 'aime_trk_ip_' . $action . '_' . md5( $ip );
+		} else {
+			// 2. Per-recipient bucket using only a DB-validated integer ID.
+			list( $limit, $window ) = $recipient_limits[ $action ];
+			$key = 'aime_trk_id_' . $action . '_' . $validated_id;
+		}
 
+		$hit = (int) get_transient( $key );
 		if ( $hit >= $limit ) {
 			nocache_headers();
 			status_header( 429 );
@@ -649,9 +678,8 @@ class EmailMarketingModule extends Module {
 		global $wpdb;
 		$p = $wpdb->prefix;
 
-		// Rate limit on (ip, email_hash) before any DB work.
-		$bucket = $email_hash ?: substr( $token, 0, 32 );
-		if ( ! $this->check_tracking_rate_limit( 'open', $bucket ) ) {
+		// Rate limit by client IP before any DB work.
+		if ( ! $this->check_tracking_rate_limit( 'open' ) ) {
 			exit;
 		}
 
@@ -672,6 +700,11 @@ class EmailMarketingModule extends Module {
 		}
 
 		if ( $email ) {
+			// Per-recipient rate limit on validated DB record.
+			if ( ! $this->check_tracking_rate_limit( 'open', (int) $email->id ) ) {
+				exit;
+			}
+
 			$wpdb->update( "{$p}aime_campaign_emails", array( 'is_open' => 1 ), array( 'id' => $email->id ) );
 
 			// Record only the first open per recipient so the open metric reflects
@@ -714,9 +747,8 @@ class EmailMarketingModule extends Module {
 		$p   = $wpdb->prefix;
 		$url = rawurldecode( $url );
 
-		// Rate limit on (ip, email_hash) before any DB work.
-		$bucket = $email_hash ?: substr( $token, 0, 32 );
-		if ( ! $this->check_tracking_rate_limit( 'click', $bucket ) ) {
+		// Rate limit by client IP before any DB work.
+		if ( ! $this->check_tracking_rate_limit( 'click' ) ) {
 			exit;
 		}
 
@@ -746,6 +778,11 @@ class EmailMarketingModule extends Module {
 		// bail to a local URL rather than honouring an attacker-supplied target.
 		if ( ! $email ) {
 			wp_safe_redirect( home_url() );
+			exit;
+		}
+
+		// Per-recipient rate limit on validated DB record.
+		if ( ! $this->check_tracking_rate_limit( 'click', (int) $email->id ) ) {
 			exit;
 		}
 
@@ -938,9 +975,7 @@ class EmailMarketingModule extends Module {
 	}
 
 	/**
-	 * Build the unsubscribe-page copy. Free installs always show the fixed
-	 * thank-you text and a re-subscribe button; Pro installs may override the
-	 * heading, message, and button label from the email settings.
+	 * Build the unsubscribe-page copy.
 	 *
 	 * @return array{title:string,heading:string,message:string,resubscribe_button:string}
 	 */
@@ -951,10 +986,6 @@ class EmailMarketingModule extends Module {
 			'message'            => __( 'Thank you. You will no longer receive emails from us. Changed your mind? You can subscribe again below.', 'ai-marketing-expert' ),
 			'resubscribe_button' => __( 'Subscribe again', 'ai-marketing-expert' ),
 		);
-
-		if ( ! aime_has_pro() ) {
-			return $defaults;
-		}
 
 		$heading = trim( (string) get_option( 'aime_unsubscribe_heading', '' ) );
 		$message = trim( (string) get_option( 'aime_unsubscribe_message', '' ) );
@@ -1111,7 +1142,7 @@ class EmailMarketingModule extends Module {
 	 * @return string 2-letter uppercase ISO country code or empty string.
 	 */
 	private function resolve_tracking_country( string $ip, int $subscriber_id = 0 ): string {
-		// 1. Cloudflare IP country header (instant 0ms resolution).
+		// 1. Cloudflare IP country header (local header, zero external calls).
 		if ( ! empty( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) {
 			$country = strtoupper( sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_IPCOUNTRY'] ) ) );
 			if ( 'XX' !== $country && 'T1' !== $country && 2 === strlen( $country ) ) {
@@ -1119,11 +1150,13 @@ class EmailMarketingModule extends Module {
 			}
 		}
 
-		// 2. Server GeoIP header (mod_geoip / Nginx GeoIP).
-		if ( ! empty( $_SERVER['GEOIP_COUNTRY_CODE'] ) ) {
-			$country = strtoupper( sanitize_text_field( wp_unslash( $_SERVER['GEOIP_COUNTRY_CODE'] ) ) );
-			if ( 2 === strlen( $country ) ) {
-				return $country;
+		// 2. Server GeoIP header (mod_geoip / Nginx GeoIP / reverse proxy).
+		foreach ( array( 'GEOIP_COUNTRY_CODE', 'HTTP_X_COUNTRY_CODE', 'HTTP_X_GEOIP_COUNTRY' ) as $header_key ) {
+			if ( ! empty( $_SERVER[ $header_key ] ) ) {
+				$country = strtoupper( sanitize_text_field( wp_unslash( $_SERVER[ $header_key ] ) ) );
+				if ( 2 === strlen( $country ) ) {
+					return $country;
+				}
 			}
 		}
 
@@ -1141,47 +1174,7 @@ class EmailMarketingModule extends Module {
 			}
 		}
 
-		// 4. IP-based resolution (only for valid public IPv4/IPv6, cached 30 days).
-		if ( filter_var( $ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE ) ) {
-			$cache_key = 'aime_geo_' . md5( $ip );
-			$cached    = get_transient( $cache_key );
-			if ( false !== $cached ) {
-				return (string) $cached;
-			}
-
-			$response = wp_remote_get(
-				sprintf( 'http://ip-api.com/json/%s?fields=countryCode', rawurlencode( $ip ) ),
-				array( 'timeout' => 2 )
-			);
-
-			if ( ! is_wp_error( $response ) && 200 === wp_remote_retrieve_response_code( $response ) ) {
-				$data = json_decode( wp_remote_retrieve_body( $response ), true );
-				if ( ! empty( $data['countryCode'] ) && 2 === strlen( (string) $data['countryCode'] ) ) {
-					$code = strtoupper( (string) $data['countryCode'] );
-					set_transient( $cache_key, $code, 30 * DAY_IN_SECONDS );
-					return $code;
-				}
-			}
-
-			// Cache negative result for 1 day to avoid re-querying failing IP.
-			set_transient( $cache_key, '', DAY_IN_SECONDS );
-		}
-
 		return '';
-	}
-
-	/* ── Pro features list ───────────────────────────────── */
-
-	public function get_pro_features(): array {
-		return array(
-			'unlimited_contacts'    => __( 'Unlimited contacts', 'ai-marketing-expert' ),
-			'email_automations'     => __( 'Visual automation builder', 'ai-marketing-expert' ),
-			'advanced_segmentation' => __( 'Advanced audience segmentation', 'ai-marketing-expert' ),
-			'ab_testing'            => __( 'A/B testing for campaigns', 'ai-marketing-expert' ),
-			'custom_fields'         => __( 'Custom contact fields', 'ai-marketing-expert' ),
-			'ai_intelligence'       => __( 'AI-powered email intelligence', 'ai-marketing-expert' ),
-			'advanced_analytics'    => __( 'Advanced analytics & reports', 'ai-marketing-expert' ),
-		);
 	}
 
 	/* ── Database — 22 table schema ─────────────────────── */
@@ -1203,7 +1196,9 @@ class EmailMarketingModule extends Module {
 		if ( ! $cc ) {
 			$cc = $wpdb->get_charset_collate();
 		}
-		require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		if ( ! function_exists( 'dbDelta' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+		}
 
 		$tables = array();
 
@@ -1602,17 +1597,17 @@ class EmailMarketingModule extends Module {
 		);
 
 		foreach ( $tables as $table ) {
-			$columns = $wpdb->get_col( "DESC `{$table}`", 0 );
+			$columns = $wpdb->get_col( $wpdb->prepare( 'DESC %i', $table ), 0 );
 			if ( empty( $columns ) ) {
 				continue;
 			}
 
 			if ( in_array( 'key', $columns, true ) && ! in_array( 'meta_key', $columns, true ) ) {
-				$wpdb->query( "ALTER TABLE `{$table}` CHANGE `key` `meta_key` varchar(192) NOT NULL" );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i CHANGE `key` `meta_key` varchar(192) NOT NULL', $table ) );
 			}
 
 			if ( in_array( 'value', $columns, true ) && ! in_array( 'meta_value', $columns, true ) ) {
-				$wpdb->query( "ALTER TABLE `{$table}` CHANGE `value` `meta_value` longtext" );
+				$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i CHANGE `value` `meta_value` longtext', $table ) );
 			}
 		}
 	}
@@ -1620,13 +1615,13 @@ class EmailMarketingModule extends Module {
 	private function migrate_campaign_note_column(): void {
 		global $wpdb;
 
-		$table = "{$wpdb->prefix}aime_campaigns";
-		$columns = $wpdb->get_col( "DESC `{$table}`", 0 );
+		$table   = "{$wpdb->prefix}aime_campaigns";
+		$columns = $wpdb->get_col( $wpdb->prepare( 'DESC %i', $table ), 0 );
 		if ( empty( $columns ) || in_array( 'note', $columns, true ) ) {
 			return;
 		}
 
-		$wpdb->query( "ALTER TABLE `{$table}` ADD COLUMN `note` text NULL AFTER `design_template`" );
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN `note` text NULL AFTER `design_template`', $table ) );
 	}
 
 	/**
@@ -1648,22 +1643,26 @@ class EmailMarketingModule extends Module {
 		}
 
 		// Already indexed? Nothing to do.
-		$has_index = $wpdb->get_var( "SHOW INDEX FROM `{$table}` WHERE Key_name = 'idx_unique_campaign_subscriber'" );
+		$has_index = $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, 'idx_unique_campaign_subscriber' ) );
 		if ( $has_index ) {
 			return;
 		}
 
 		// Remove duplicate rows, keeping the lowest id per (campaign_id, subscriber_id).
 		$wpdb->query(
-			"DELETE ce1 FROM `{$table}` ce1
-			 INNER JOIN `{$table}` ce2
-			   ON ce1.campaign_id = ce2.campaign_id
-			  AND ce1.subscriber_id = ce2.subscriber_id
-			  AND ce1.id > ce2.id"
+			$wpdb->prepare(
+				'DELETE ce1 FROM %i ce1
+				 INNER JOIN %i ce2
+				   ON ce1.campaign_id = ce2.campaign_id
+				  AND ce1.subscriber_id = ce2.subscriber_id
+				  AND ce1.id > ce2.id',
+				$table,
+				$table
+			)
 		);
 
 		// Add the unique index now that duplicates are gone.
-		$wpdb->query( "ALTER TABLE `{$table}` ADD UNIQUE KEY idx_unique_campaign_subscriber (campaign_id, subscriber_id)" );
+		$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD UNIQUE KEY idx_unique_campaign_subscriber (campaign_id, subscriber_id)', $table ) );
 	}
 
 	/* ── Public Subscribe Shortcode ──────────────────────── */

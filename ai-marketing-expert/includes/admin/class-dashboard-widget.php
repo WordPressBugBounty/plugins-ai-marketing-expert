@@ -135,14 +135,16 @@ class DashboardWidget {
 		// A session with only a bot greeting (system/ai sender) is not truly "active".
 		$active_count = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$conversations} c
+				'SELECT COUNT(*) FROM %i c
 				WHERE c.status IN (%s, %s)
 				AND EXISTS (
-					SELECT 1 FROM {$messages} m
+					SELECT 1 FROM %i m
 					WHERE m.conversation_id = c.id AND m.sender_type = %s
-				)",
+				)',
+				$conversations,
 				'active',
 				'human_takeover',
+				$messages,
 				'visitor'
 			)
 		);
@@ -150,7 +152,8 @@ class DashboardWidget {
 		// Only count visitor messages so welcome/system/AI messages don't inflate the total.
 		$messages_today = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$messages} WHERE created_at >= %s AND sender_type = %s",
+				'SELECT COUNT(*) FROM %i WHERE created_at >= %s AND sender_type = %s',
+				$messages,
 				$today,
 				'visitor'
 			)
@@ -158,46 +161,52 @@ class DashboardWidget {
 
 		$leads_today = (int) $wpdb->get_var(
 			$wpdb->prepare(
-				"SELECT COUNT(*) FROM {$conversations} WHERE lead_captured = %d AND created_at >= %s",
+				'SELECT COUNT(*) FROM %i WHERE lead_captured = %d AND created_at >= %s',
+				$conversations,
 				1,
 				$today
 			)
 		);
 
-		$total_bots = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$bots}" );
+		$total_bots = (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT COUNT(*) FROM %i', $bots )
+		);
 
 		// Fetch recent conversations (last 5) with last message preview.
 		$recent = array();
 		if ( $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $messages ) ) ) {
-			// phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table/column names interpolated.
 			// Only show conversations where the visitor has actually written something;
 			// msg_count reflects visitor messages only so "1 msg" always means real engagement.
 			$rows = $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT c.id, c.visitor_name, c.page_url, c.status, c.created_at,
+					'SELECT c.id, c.visitor_name, c.page_url, c.status, c.created_at,
 							(
 								SELECT SUBSTRING(m.content, 1, 60)
-								FROM {$messages} m
+								FROM %i m
 								WHERE m.conversation_id = c.id
 								ORDER BY m.id DESC
 								LIMIT 1
 							) AS last_message,
 							(
 								SELECT COUNT(*)
-								FROM {$messages} m2
+								FROM %i m2
 								WHERE m2.conversation_id = c.id
 								AND m2.sender_type = %s
 							) AS msg_count
-					FROM {$conversations} c
+					FROM %i c
 					WHERE c.created_at >= DATE_SUB(%s, INTERVAL 24 HOUR)
 					AND EXISTS (
-						SELECT 1 FROM {$messages} mv
+						SELECT 1 FROM %i mv
 						WHERE mv.conversation_id = c.id AND mv.sender_type = %s
 					)
 					ORDER BY c.created_at DESC
-					LIMIT 5",
+					LIMIT 5',
+					$messages,
+					$messages,
 					'visitor',
+					$conversations,
 					$today,
+					$messages,
 					'visitor'
 				)
 			);
@@ -285,18 +294,6 @@ class DashboardWidget {
 						<?php esc_html_e( 'Help', 'ai-marketing-expert' ); ?>
 						<span class="dashicons dashicons-external"></span>
 					</a>
-					<?php if ( ! aime_has_pro() ) : ?>
-						<span class="aime-dw__footer-sep" aria-hidden="true"></span>
-						<a
-							class="aime-dw__ext-link aime-dw__ext-link--pro"
-							href="<?php echo esc_url( apply_filters( 'aime_pro_url', 'https://wpthemespace.com/product/ai-marketing-expert/#aime-pricing' ) ); ?>"
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<?php esc_html_e( 'Go Pro', 'ai-marketing-expert' ); ?>
-							<span class="dashicons dashicons-external"></span>
-						</a>
-					<?php endif; ?>
 				</span>
 				<button type="button" class="aime-dw__refresh" id="aime-dw-refresh-btn" aria-label="<?php esc_attr_e( 'Refresh', 'ai-marketing-expert' ); ?>">
 					<span class="dashicons dashicons-update"></span>
@@ -351,10 +348,14 @@ class DashboardWidget {
 			<?php if ( ! empty( $recent ) ) : ?>
 				<div class="aime-dw__feed" id="aime-dw-chatbot-feed">
 					<?php foreach ( $recent as $conv ) : ?>
-						<?php $conv_url = admin_url( 'admin.php?page=ai-marketing-expert-chatbot#conversation/' . (int) $conv['id'] ); ?>
+						<?php
+						$conv_url = admin_url( 'admin.php?page=ai-marketing-expert-chatbot#conversation/' . (int) $conv['id'] );
+						/* translators: %s: visitor name */
+						$title_tip = sprintf( __( 'Open conversation with %s', 'ai-marketing-expert' ), $conv['visitor_name'] );
+						?>
 						<a href="<?php echo esc_url( $conv_url ); ?>"
 						   class="aime-dw__feed-item <?php echo 'human_takeover' === $conv['status'] ? 'aime-dw__feed-item--attention' : ''; ?>"
-						   title="<?php echo esc_attr( sprintf( __( 'Open conversation with %s', 'ai-marketing-expert' ), $conv['visitor_name'] ) ); ?>">
+						   title="<?php echo esc_attr( $title_tip ); ?>">
 							<span class="aime-dw__feed-dot <?php echo 'active' === $conv['status'] ? 'aime-dw__feed-dot--green' : 'aime-dw__feed-dot--orange'; ?>"></span>
 							<span class="aime-dw__feed-name"><?php echo esc_html( $conv['visitor_name'] ); ?></span>
 							<?php if ( $conv['page_url'] ) : ?>

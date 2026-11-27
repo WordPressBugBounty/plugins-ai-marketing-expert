@@ -44,7 +44,6 @@ class Admin {
 
 		add_action( 'admin_menu', array( $this, 'register_menu' ) );
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
-		add_action( 'admin_init', array( $this, 'activation_redirect' ) );
 		add_action( 'admin_init', array( $this, 'redirect_inactive_module_pages' ) );
 		add_filter( 'plugin_action_links_' . AIME_PLUGIN_BASENAME, array( $this, 'plugin_action_links' ) );
 	}
@@ -60,8 +59,7 @@ class Admin {
 			'manage_options',
 			'ai-marketing-expert',
 			array( $this, 'render_app' ),
-			'dashicons-megaphone',
-			2
+			'dashicons-megaphone'
 		);
 
 		$this->hook_suffixes[] = $this->hook_suffix;
@@ -369,9 +367,7 @@ class Admin {
 			'adminUrl'       => admin_url(),
 			'pluginUrl'      => AIME_PLUGIN_URL,
 			'version'        => AIME_VERSION,
-			'hasPro'         => aime_has_pro(),
 			'modules'        => $this->modules->get_dashboard_configs(),
-			'freeLimits'     => aime_free_limits(),
 			'siteUrl'        => home_url(),
 			'siteName'       => get_bloginfo( 'name' ),
 			'timezone'       => wp_timezone_string(),
@@ -388,7 +384,6 @@ class Admin {
 				'displayName' => wp_get_current_user()->display_name,
 				'email'       => wp_get_current_user()->user_email,
 			),
-			'proUrl'         => apply_filters( 'aime_pro_url', 'https://wpthemespace.com/product/ai-marketing-expert/#aime-pricing' ),
 			'menuSlug'       => 'ai-marketing-expert',
 			'isDebug'        => defined( 'WP_DEBUG' ) && WP_DEBUG,
 		);
@@ -406,24 +401,6 @@ class Admin {
 	}
 
 	/**
-	 * Redirect to dashboard on first activation.
-	 */
-	public function activation_redirect(): void {
-		if ( ! get_transient( 'aime_activation_redirect' ) ) {
-			return;
-		}
-
-		delete_transient( 'aime_activation_redirect' );
-
-		if ( wp_doing_ajax() || is_network_admin() || isset( $_GET['activate-multi'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Standard WP activation redirect guard; value not used.
-			return;
-		}
-
-		wp_safe_redirect( admin_url( 'admin.php?page=ai-marketing-expert' ) );
-		exit;
-	}
-
-	/**
 	 * Add action links to plugins page.
 	 *
 	 * @param array $links Existing links.
@@ -436,11 +413,6 @@ class Admin {
 			'<a href="' . esc_url( admin_url( 'admin.php?page=ai-marketing-expert-ai-providers' ) ) . '">' .
 				esc_html__( 'Settings', 'ai-marketing-expert' ) . '</a>',
 		);
-
-		if ( ! aime_has_pro() ) {
-			$plugin_links[] = '<a href="' . esc_url( apply_filters( 'aime_pro_url', 'https://wpthemespace.com/product/ai-marketing-expert/#aime-pricing' ) ) . '" style="color: #FF6B35; font-weight: bold;" target="_blank">' .
-				esc_html__( 'Go Pro', 'ai-marketing-expert' ) . '</a>';
-		}
 
 		return array_merge( $plugin_links, $links );
 	}
