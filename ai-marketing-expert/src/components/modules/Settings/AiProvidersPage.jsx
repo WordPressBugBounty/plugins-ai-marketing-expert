@@ -94,7 +94,7 @@ const AiProvidersPage = () => {
 		( async () => {
 			setUsageLoading( true );
 			try {
-				const res = await get( `/ai/usage?days=${ usageDays }` );
+				const res = await get( '/ai/usage', { days: usageDays } );
 				if ( ! cancelled ) {
 					setUsage( res.usage || res );
 				}
@@ -231,6 +231,21 @@ const AiProvidersPage = () => {
 			setNotice( { type: 'error', message: err.message } );
 		} finally {
 			setAiDeleting( null );
+		}
+	};
+
+	const [ aiResetting, setAiResetting ] = useState( {} );
+
+	const aiHandleResetHealth = async ( id ) => {
+		setAiResetting( ( prev ) => ( { ...prev, [ id ]: true } ) );
+		try {
+			await apiPost( `/ai/connections/${ id }/reset-health`, {} );
+			toast( __( 'Cooldown cleared — provider is ready again.', 'ai-marketing-expert' ), 'success' );
+			await loadAiConnections();
+		} catch ( err ) {
+			toast( err?.message || __( 'Could not clear cooldown.', 'ai-marketing-expert' ), 'error' );
+		} finally {
+			setAiResetting( ( prev ) => ( { ...prev, [ id ]: false } ) );
 		}
 	};
 
@@ -558,6 +573,11 @@ const AiProvidersPage = () => {
 									<span>{ __( 'Text:', 'ai-marketing-expert' ) } { getModelLabel( provDef, 'text', conn.text_model ) }</span>
 									<span>{ __( 'Image:', 'ai-marketing-expert' ) } { conn.image_model ? getModelLabel( provDef, 'image', conn.image_model ) : __( 'Auto-fallback', 'ai-marketing-expert' ) }</span>
 									{ healthText && <span>{ healthText }</span> }
+									{ conn.health_status && conn.health_status !== 'available' && conn.last_error && (
+										<div style={ { width: '100%', fontSize: 12, color: '#9f1239', marginTop: 4 } }>
+											{ __( 'Last error:', 'ai-marketing-expert' ) } { conn.last_error }
+										</div>
+									) }
 								</div>
 							) }
 
@@ -583,6 +603,18 @@ const AiProvidersPage = () => {
 											: __( 'Test', 'ai-marketing-expert' )
 										}
 									</Button>
+
+									{ ( conn.health_status === 'cooldown' || conn.health_status === 'rate_limited' ) && (
+										<Button
+											variant="secondary"
+											size="small"
+											onClick={ () => aiHandleResetHealth( conn.id ) }
+											isBusy={ !! aiResetting[ conn.id ] }
+											disabled={ !! aiResetting[ conn.id ] }
+										>
+											{ aiResetting[ conn.id ] ? __( 'Clearing…', 'ai-marketing-expert' ) : __( 'Clear Cooldown', 'ai-marketing-expert' ) }
+										</Button>
+									) }
 
 									{ fallbackIndex !== -1 && aiFallbackIds.length > 1 && (
 										<>

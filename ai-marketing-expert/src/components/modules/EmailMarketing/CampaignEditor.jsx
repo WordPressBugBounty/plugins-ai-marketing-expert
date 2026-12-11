@@ -14,6 +14,8 @@ import { Button, Spinner } from '@aime/wp-components';
 import useApi from '../../../hooks/useApi';
 import useSlowWarning from '../../../hooks/useSlowWarning';
 import Card from '../../common/Card';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import EmailProPromo from './EmailProPromo';
 import LoadingBtn from '../../common/LoadingBtn';
 import AiNotice, { isAiConfigured, aiDisabledTitle } from '../../common/AiNotice';
 import Loader from '../../common/Loader';
@@ -1082,96 +1084,19 @@ const CampaignEditor = ( { id: propId, templateId, initialStep, onBack, onNaviga
 					</div>
 				) }
 
-				{ /* -------- A/B Testing Toggle -------- */ }
-				<div className="aime-premium-form-group" style={ { marginTop: 8 } }>
-					<label className="aime-checkbox-row">
-						<input type="checkbox" checked={ abEnabled } onChange={ ( e ) => { setAbEnabled( e.target.checked ); if ( ! e.target.checked ) { setAbSubject( '' ); } } } />
-						<span className="aime-checkbox-label">{ __( 'Enable A/B Testing', 'ai-marketing-expert' ) }</span>
-					</label>
-					<p className="aime-muted" style={ { fontSize: 12, marginTop: 2 } }>{ __( 'Test two subject lines - recipients are split 50/50 automatically.', 'ai-marketing-expert' ) }</p>
-				</div>
-
-				{ abEnabled && (
-					<div className="aime-ab-test-panel">
-						<div className="aime-ab-variant-row">
-							<div className="aime-ab-variant">
-								<span className="aime-ab-label aime-ab-label--a">A</span>
-								<div className="aime-ab-variant-field">
-									<label className="aime-premium-form-label">{ __( 'Subject A (Original)', 'ai-marketing-expert' ) }</label>
-									<div className="aime-input-with-action">
-										<input type="text" className="aime-premium-input" value={ form.email_subject } readOnly style={ { opacity: 0.7 } } />
-										<button
-											type="button"
-											className="aime-btn-ai"
-											onClick={ () => handleAiSubject( 'subject_a' ) }
-											disabled={ ! isAiConfigured() || !! aiLoading }
-											title={ ! isAiConfigured() ? aiDisabledTitle() : undefined }
-										>
-											{ aiLoading === 'subject_a' ? <><Spinner style={ { marginRight: 4 } } />{ __( '\u2728 ...', 'ai-marketing-expert' ) }</> : __( '\u2728 AI', 'ai-marketing-expert' ) }
-										</button>
-									</div>
-								</div>
-							</div>
-							<div className="aime-ab-variant">
-								<span className="aime-ab-label aime-ab-label--b">B</span>
-								<div className="aime-ab-variant-field">
-									<label className="aime-premium-form-label">{ __( 'Subject B (Variant)', 'ai-marketing-expert' ) }</label>
-									<div className="aime-input-with-action">
-										<input
-											type="text"
-											className={ `aime-premium-input${ stepErrors.ab_subject ? ' aime-input-error' : '' }` }
-											placeholder={ __( 'Enter alternative subject line', 'ai-marketing-expert' ) }
-											value={ abSubject }
-											onChange={ ( e ) => { setAbSubject( e.target.value ); setStepErrors( ( prev ) => { const n = { ...prev }; delete n.ab_subject; return n; } ); } }
-										/>
-										<button
-											type="button"
-											className="aime-btn-ai"
-											onClick={ () => handleAiSubject( 'subject_b' ) }
-											disabled={ ! isAiConfigured() || !! aiLoading }
-											title={ ! isAiConfigured() ? aiDisabledTitle() : undefined }
-										>
-											{ aiLoading === 'subject_b' ? <><Spinner style={ { marginRight: 4 } } />{ __( '\u2728 ...', 'ai-marketing-expert' ) }</> : __( '\u2728 AI', 'ai-marketing-expert' ) }
-										</button>
-									</div>
-									{ stepErrors.ab_subject && <p className="aime-field-error">{ stepErrors.ab_subject }</p> }
-								</div>
-							</div>
-						</div>
-					</div>
-				) }
-
-				<div className="aime-premium-form-group">
-					<label className="aime-premium-form-label">{ __( 'Preview Text', 'ai-marketing-expert' ) }</label>
-					<div className="aime-input-with-action">
-						<input
-							type="text"
-							className="aime-premium-input"
-							placeholder={ __( 'Text shown in inbox preview', 'ai-marketing-expert' ) }
-							value={ form.email_pre_header }
-							onChange={ ( e ) => setForm( { ...form, email_pre_header: e.target.value } ) }
-						/>
-						<button
-							type="button"
-							className="aime-btn-ai"
-							onClick={ handleAiPreviewText }
-							disabled={ ! isAiConfigured() || !! aiLoading }
-							title={ ! isAiConfigured() ? aiDisabledTitle() : undefined }
-						>
-							{ aiLoading === 'preview_text' ? <><Spinner style={ { marginRight: 4 } } />{ __( '\u2728 Writing...', 'ai-marketing-expert' ) }</> : __( '\u2728 AI Write', 'ai-marketing-expert' ) }
-						</button>
-					</div>
-					{ aiPreviewText && aiPreviewText.suggestions && (
-						<div className="aime-ai-suggestions">
-							<h4>{ __( 'AI Preview Text Suggestions', 'ai-marketing-expert' ) }</h4>
-							{ aiPreviewText.suggestions.map( ( s, i ) => (
-								<button key={ i } type="button" className="aime-ai-suggestion-chip" onClick={ () => applyAiPreviewTextSuggestion( s ) }>
-									{ s }
-								</button>
-							) ) }
-						</div>
-					) }
-				</div>
+				<ExtensionSlot
+					name="email.campaign.ab-test"
+					fallback={ <EmailProPromo feature="ab-testing" inline /> }
+					abEnabled={ abEnabled }
+					setAbEnabled={ setAbEnabled }
+					abSubject={ abSubject }
+					setAbSubject={ setAbSubject }
+					emailSubject={ form.email_subject }
+					stepErrors={ stepErrors }
+					setStepErrors={ setStepErrors }
+					aiLoading={ aiLoading }
+					handleAiSubject={ handleAiSubject }
+				/>
 			</Card>
 
 			<Card title={ __( 'UTM Tracking', 'ai-marketing-expert' ) }>
@@ -1238,15 +1163,15 @@ const CampaignEditor = ( { id: propId, templateId, initialStep, onBack, onNaviga
 						>
 							{ __( 'Tags', 'ai-marketing-expert' ) }
 						</button>
-						<button
-							type="button"
-							className={ `aime-toggle-btn${ recipientMode === 'specific' && recipientType === 'segments' ? ' is-selected' : '' }` }
-							onClick={ () => {
-								setRecipientMode( 'specific' ); setRecipientType( 'segments' ); setSelectedRecipients( [ smartSegment.type ] );
-							} }
-						>
-							<span>{ __( 'Smart Segments', 'ai-marketing-expert' ) }</span>
-						</button>
+						<ExtensionSlot
+							name="email.campaign.smart-segment-btn"
+							recipientMode={ recipientMode }
+							recipientType={ recipientType }
+							smartSegment={ smartSegment }
+							setRecipientMode={ setRecipientMode }
+							setRecipientType={ setRecipientType }
+							setSelectedRecipients={ setSelectedRecipients }
+						/>
 					</div>
 				</div>
 
@@ -1443,65 +1368,13 @@ const CampaignEditor = ( { id: propId, templateId, initialStep, onBack, onNaviga
 						{ __( 'contacts found based on your selection', 'ai-marketing-expert' ) }
 					</div>
 
-					{ contactCount > 0 && (
-						<div className="aime-audience-slider" style={ { marginTop: 20 } }>
-							<label className="aime-premium-form-label">{ __( 'Audience Range', 'ai-marketing-expert' ) }</label>
-							<p className="aime-muted" style={ { margin: '0 0 12px', fontSize: 13 } }>
-								{ __( 'Drag the handles to select a portion of your audience. Useful for splitting sends or A/B testing.', 'ai-marketing-expert' ) }
-							</p>
-							<div className="aime-range-slider-wrap">
-								<input
-									type="range"
-									min={ 0 }
-									max={ contactCount }
-									step={ 1 }
-									value={ audienceRange[ 0 ] }
-									onChange={ ( e ) => {
-										const v = Math.min( parseInt( e.target.value ), audienceRange[ 1 ] );
-										setAudienceRange( [ v, audienceRange[ 1 ] ] );
-									} }
-									className="aime-range-input aime-range-start"
-								/>
-								<input
-									type="range"
-									min={ 0 }
-									max={ contactCount }
-									step={ 1 }
-									value={ audienceRange[ 1 ] }
-									onChange={ ( e ) => {
-										const v = Math.max( parseInt( e.target.value ), audienceRange[ 0 ] );
-										setAudienceRange( [ audienceRange[ 0 ], v ] );
-									} }
-									className="aime-range-input aime-range-end"
-								/>
-								<div
-									className="aime-range-track-fill"
-									style={ {
-										left: `${ ( audienceRange[ 0 ] / contactCount ) * 100 }%`,
-										width: `${ ( ( audienceRange[ 1 ] - audienceRange[ 0 ] ) / contactCount ) * 100 }%`,
-									} }
-								/>
-							</div>
-							<div className="aime-range-labels">
-								<span>0</span>
-								{ [ 0.25, 0.5, 0.75 ].map( ( pct ) => {
-									const v = Math.round( contactCount * pct );
-									return <span key={ pct }>{ v.toLocaleString() }</span>;
-								} ) }
-								<span>{ contactCount.toLocaleString() }</span>
-							</div>
-							<div className="aime-range-selection-info">
-								<span>{ __( 'From:', 'ai-marketing-expert' ) } <strong>{ audienceRange[ 0 ].toLocaleString() }</strong></span>
-								<span>{ __( 'To:', 'ai-marketing-expert' ) } <strong>{ audienceRange[ 1 ].toLocaleString() }</strong></span>
-								<span>{ __( 'Sending to:', 'ai-marketing-expert' ) } <strong>{ ( audienceRange[ 1 ] - audienceRange[ 0 ] ).toLocaleString() }</strong> { __( 'contacts', 'ai-marketing-expert' ) }</span>
-							</div>
-							{ ( audienceRange[ 0 ] > 0 || audienceRange[ 1 ] < contactCount ) && (
-								<Button variant="link" onClick={ () => setAudienceRange( [ 0, contactCount ] ) } style={ { marginTop: 4 } }>
-									{ __( 'Reset to all contacts', 'ai-marketing-expert' ) }
-								</Button>
-							) }
-						</div>
-					) }
+					<ExtensionSlot
+						name="email.campaign.audience-range"
+						fallback={ <EmailProPromo feature="audience-pro" inline /> }
+						contactCount={ contactCount }
+						audienceRange={ audienceRange }
+						setAudienceRange={ setAudienceRange }
+					/>
 				</Card>
 			) }
 		</div>

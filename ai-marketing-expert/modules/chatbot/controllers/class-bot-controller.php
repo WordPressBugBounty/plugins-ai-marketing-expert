@@ -196,7 +196,28 @@ class BotController {
 		$theme_config['offset_y'] = $this->clamp_offset( $theme_config['offset_y'] ?? 0 );
 		$theme_config['offset_x'] = $this->clamp_offset( $theme_config['offset_x'] ?? 0 );
 
-		return $theme_config;
+		if ( isset( $theme_config['starter_prompts'] ) && is_array( $theme_config['starter_prompts'] ) ) {
+			$clean_prompts = array();
+			foreach ( $theme_config['starter_prompts'] as $prompt ) {
+				$text = trim( sanitize_text_field( (string) $prompt ) );
+				if ( '' !== $text ) {
+					$clean_prompts[] = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, 120 ) : substr( $text, 0, 120 );
+				}
+				if ( count( $clean_prompts ) >= 4 ) {
+					break;
+				}
+			}
+			$theme_config['starter_prompts'] = $clean_prompts;
+		} else {
+			$theme_config['starter_prompts'] = array();
+		}
+
+		/**
+		 * Filter sanitized chatbot theme configuration (e.g. for add-on settings).
+		 *
+		 * @param array $theme_config Sanitized theme config.
+		 */
+		return (array) apply_filters( 'aime_chatbot_sanitize_theme_config', $theme_config );
 	}
 
 	private function clamp_offset( $value ): int {

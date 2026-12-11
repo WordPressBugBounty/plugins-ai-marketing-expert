@@ -217,6 +217,10 @@ class UsageTracker {
 			'gemini-2.5-flash-lite' => array( 0.10, 0.40 ),
 			'gemini-2.5-flash'  => array( 0.30, 2.50 ),
 			'gemini-2.5-pro'    => array( 1.25, 10.00 ),
+			'gemini-3.1-flash-lite' => array( 0.10, 0.40 ),
+			'gemini-3.1-pro'    => array( 1.25, 10.00 ),
+			'gemini-3-flash'    => array( 0.30, 2.50 ),
+			'gemini-3-pro'      => array( 1.25, 10.00 ),
 			// Anthropic.
 			'claude-3-5-haiku'  => array( 0.80, 4.00 ),
 			'claude-haiku-4-5'  => array( 1.00, 5.00 ),

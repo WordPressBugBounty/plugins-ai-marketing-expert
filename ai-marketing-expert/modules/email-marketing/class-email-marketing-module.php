@@ -55,10 +55,7 @@ class EmailMarketingModule extends Module {
 		// Cron handlers.
 		add_action( 'aime_process_email_queue', array( $this, 'handle_email_queue' ) );
 		add_action( 'aime_run_email_queue', array( $this, 'handle_email_queue_runner' ) );
-		add_action( 'aime_process_automations', array( $this, 'handle_automations' ) );
 		add_action( 'aime_daily_cleanup', array( $this, 'daily_cleanup' ) );
-		add_action( 'aime_b2b_lead_autopilot_daily', array( $this, 'run_b2b_lead_autopilot' ) );
-		add_action( 'aime_sync_esp_bounces', array( $this, 'run_sync_esp_bounces' ) );
 		add_filter( 'cron_schedules', array( $this, 'add_cron_schedules' ) );
 		add_filter( 'aime_email-marketing_dashboard_stats', array( $this, 'get_stats' ) );
 		$this->ensure_cron_events();
@@ -143,28 +140,7 @@ class EmailMarketingModule extends Module {
 	}
 
 	private function fire_automation_trigger( string $trigger_name, int $subscriber_id, array $context = array() ): void {
-		global $wpdb;
-		$p = $wpdb->prefix;
-
-		$funnels = $wpdb->get_results( $wpdb->prepare(
-			"SELECT id, settings FROM {$p}aime_funnels WHERE trigger_name = %s AND status = %s",
-			$trigger_name,
-			'published'
-		) );
-
-		if ( empty( $funnels ) ) {
-			return;
-		}
-
-		$processor = new Services\FunnelProcessor();
-		foreach ( $funnels as $funnel ) {
-			$settings = json_decode( (string) ( $funnel->settings ?? '' ), true );
-			$settings = is_array( $settings ) ? $settings : array();
-			if ( ! $this->trigger_context_matches( $settings, $context ) ) {
-				continue;
-			}
-			$processor->trigger( (int) $funnel->id, $subscriber_id );
-		}
+		do_action( 'aime_email_automation_trigger', $trigger_name, $subscriber_id, $context );
 	}
 
 	private function trigger_context_matches( array $settings, array $context ): bool {
@@ -333,24 +309,6 @@ class EmailMarketingModule extends Module {
 		return $pending_emails > 0;
 	}
 
-	public function handle_automations(): void {
-		// Same guard the email queue uses. Without it an overlapping cron tick
-		// could pick up a funnel_subscribers row that another worker had already
-		// sent but not yet advanced, delivering the step's email twice.
-		$lock_key = 'aime_automations_runner_lock';
-		if ( get_transient( $lock_key ) ) {
-			return;
-		}
-
-		set_transient( $lock_key, 1, 5 * MINUTE_IN_SECONDS );
-
-		try {
-			( new Services\FunnelProcessor() )->followUpActions();
-		} finally {
-			delete_transient( $lock_key );
-		}
-	}
-
 	public function add_cron_schedules( array $schedules ): array {
 		$schedules['every_minute'] = array(
 			'interval' => 60,
@@ -370,25 +328,6 @@ class EmailMarketingModule extends Module {
 			wp_schedule_event( time(), 'daily', 'aime_daily_cleanup' );
 		}
 
-		if ( ! wp_next_scheduled( 'aime_b2b_lead_autopilot_daily' ) ) {
-			wp_schedule_event( time(), 'daily', 'aime_b2b_lead_autopilot_daily' );
-		}
-
-		if ( ! wp_next_scheduled( 'aime_sync_esp_bounces' ) ) {
-			wp_schedule_event( time(), 'daily', 'aime_sync_esp_bounces' );
-		}
-	}
-
-	public function run_b2b_lead_autopilot(): void {
-		$controller = new Controllers\SubscriberController();
-		$controller->run_scheduled_autopilot();
-	}
-
-	public function run_sync_esp_bounces(): void {
-		if ( ! (bool) get_option( 'aime_auto_sync_esp', true ) ) {
-			return;
-		}
-		Services\CloudEspSyncService::sync_all();
 	}
 
 	public function daily_cleanup(): void {
@@ -411,9 +350,6 @@ class EmailMarketingModule extends Module {
 		);
 
 		// Scan bounce mailboxes across active SMTP connections.
-		if ( class_exists( 'WPSpace\AiMarketingExpert\ImapBounceService' ) ) {
-			\WPSpace\AiMarketingExpert\ImapBounceService::process_all_mailboxes();
-		}
 	}
 
 	/* ── Dashboard stats ─────────────────────────────────── */
@@ -604,25 +540,8 @@ class EmailMarketingModule extends Module {
 	 * @return string Base tracking URL.
 	 */
 	public static function get_tracking_base_url(): string {
-		$custom = trim( (string) get_option( 'aime_custom_tracking_domain', '' ) );
-		$url    = home_url();
-
-		if ( ! empty( $custom ) ) {
-			if ( ! preg_match( '#^https?://#i', $custom ) ) {
-				$custom = ( is_ssl() ? 'https://' : 'http://' ) . $custom;
-			}
-			$validated = esc_url_raw( $custom );
-			if ( ! empty( $validated ) ) {
-				$url = untrailingslashit( $validated );
-			}
-		}
-
-		/**
-		 * Filter the tracking base URL.
-		 *
-		 * @param string $url Base tracking URL.
-		 */
-		return apply_filters( 'aime_tracking_base_url', $url );
+		$base = (string) apply_filters( 'aime_email_tracking_base_url', home_url() );
+		return untrailingslashit( $base ?: home_url() );
 	}
 
 	/* ── Front-end tracking handler ──────────────────────── */

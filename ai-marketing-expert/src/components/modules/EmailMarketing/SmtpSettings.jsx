@@ -345,6 +345,7 @@ const SmtpSettings = () => {
 				username: username,
 				password: password,
 			};
+			if ( ! window.aimeSDK?.hasSlot?.( 'email.settings.bounce' ) ) { setImapModalNotice( { type: 'info', message: __( 'IMAP Bounce Detection is available in AI Marketing Expert Pro.', 'ai-marketing-expert' ) } ); setTestingImapModal( false ); return; }
 			const res = await post( '/email/deliverability/test-imap', payload );
 			setImapModalNotice( {
 				type: res?.success ? 'success' : 'error',

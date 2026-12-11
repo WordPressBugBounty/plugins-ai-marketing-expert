@@ -114,6 +114,23 @@ const ChatWindow = ( { config, chat, onClose } ) => {
 						/>
 					) }
 
+					{ /* Quick-reply starter chips before visitor sends first message */ }
+					{ ! startGate && Array.isArray( config.starter_prompts ) && config.starter_prompts.length > 0 && ! chat.messages.some( ( m ) => m.sender_type === 'visitor' ) && (
+						<div className="aime-chat-starters" role="group" aria-label="Suggested questions">
+							{ config.starter_prompts.map( ( prompt, idx ) => (
+								<button
+									key={ idx }
+									type="button"
+									className="aime-chat-starter-chip"
+									disabled={ chat.isSending }
+									onClick={ () => chat.sendMessage( prompt ) }
+								>
+									{ prompt }
+								</button>
+							) ) }
+						</div>
+					) }
+
 					{ /* Input — hidden while the start lead gate is active */ }
 					{ ! startGate && (
 						<InputBar

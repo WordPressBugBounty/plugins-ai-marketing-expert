@@ -1,12 +1,23 @@
 /**
- * InputBar — message input with send button.
+ * InputBar — auto-expanding message input with send button.
  */
-import { useState, useRef, useId } from '@wordpress/element';
+import { useState, useRef, useId, useEffect } from '@wordpress/element';
+
+const MAX_TEXTAREA_HEIGHT = 112;
 
 const InputBar = ( { onSend, disabled, maxLength, placeholder } ) => {
 	const [ text, setText ] = useState( '' );
 	const inputRef = useRef();
 	const fieldId = useId();
+
+	useEffect( () => {
+		const el = inputRef.current;
+		if ( ! el ) return;
+		el.style.height = 'auto';
+		const nextHeight = Math.min( el.scrollHeight, MAX_TEXTAREA_HEIGHT );
+		el.style.height = `${ nextHeight }px`;
+		el.style.overflowY = el.scrollHeight > MAX_TEXTAREA_HEIGHT ? 'auto' : 'hidden';
+	}, [ text ] );
 
 	const handleSend = () => {
 		const trimmed = text.trim();
@@ -39,6 +50,7 @@ const InputBar = ( { onSend, disabled, maxLength, placeholder } ) => {
 				aria-label="Message input"
 			/>
 			<button
+				type="button"
 				className="aime-chat-input-send"
 				onClick={ handleSend }
 				disabled={ disabled || ! text.trim() }

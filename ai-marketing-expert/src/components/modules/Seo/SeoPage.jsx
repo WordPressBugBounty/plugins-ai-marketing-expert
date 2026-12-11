@@ -20,16 +20,13 @@ import {
 import AppLayout from '../../Layout/AppLayout';
 import InternalSidebar from '../../Layout/InternalSidebar';
 import Loader from '../../common/Loader';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import SeoProPromo from './SeoProPromo';
 
 const SeoDashboard = lazy( () => import( './views/SeoDashboard' ) );
 const KeywordResearch = lazy( () => import( './views/KeywordResearch' ) );
 const KeywordVault = lazy( () => import( './views/KeywordVault' ) );
-const TopicMap = lazy( () => import( './views/TopicMap' ) );
 const OnPageAudit = lazy( () => import( './views/OnPageAudit' ) );
-const ContentCalendar = lazy( () => import( './views/ContentCalendar' ) );
-const LinkBuilding = lazy( () => import( './views/LinkBuilding' ) );
-const RankTracker = lazy( () => import( './views/RankTracker' ) );
-const SeoAutomation = lazy( () => import( './views/SeoAutomation' ) );
 const SeoSettings = lazy( () => import( './views/SeoSettings' ) );
 
 const SeoPage = () => {
@@ -90,17 +87,17 @@ const SeoPage = () => {
 			case 'dashboard':
 				return <SeoDashboard onNavigate={ navigateWrapped } />;
 			case 'topic-map':
-				return <TopicMap onNavigate={ navigateWrapped } />;
+				return <ExtensionSlot name="seo.page.topic-map" fallback={ <SeoProPromo feature="topic-map" /> } onNavigate={ navigateWrapped } />;
 			case 'on-page-audit':
 				return <OnPageAudit onNavigate={ navigateWrapped } />;
 			case 'content-calendar':
-				return <ContentCalendar onNavigate={ navigateWrapped } />;
+				return <ExtensionSlot name="seo.page.content-calendar" fallback={ <SeoProPromo feature="content-calendar" /> } onNavigate={ navigateWrapped } />;
 			case 'link-building':
-				return <LinkBuilding onNavigate={ navigateWrapped } />;
+				return <ExtensionSlot name="seo.page.link-building" fallback={ <SeoProPromo feature="link-building" /> } onNavigate={ navigateWrapped } />;
 			case 'rank-tracker':
-				return <RankTracker onNavigate={ navigateWrapped } />;
+				return <ExtensionSlot name="seo.page.rank-tracker" fallback={ <SeoProPromo feature="rank-tracker" /> } onNavigate={ navigateWrapped } />;
 			case 'automation':
-				return <SeoAutomation onNavigate={ navigateWrapped } />;
+				return <ExtensionSlot name="seo.page.automation" fallback={ <SeoProPromo feature="automation" /> } onNavigate={ navigateWrapped } />;
 			case 'settings':
 				return <SeoSettings />;
 			default:

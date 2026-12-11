@@ -12,10 +12,8 @@ namespace WPSpace\AiMarketingExpert\Modules\ContentGenerator;
 
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\ArticleController;
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\GenerateController;
-use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\PresetController;
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\AnalyticsController;
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\SettingsController;
-use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\WorkflowController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -36,10 +34,9 @@ class ContentRestController {
 	public function register_routes(): void {
 		$this->register_article_routes();
 		$this->register_generate_routes();
-		$this->register_preset_routes();
 		$this->register_analytics_routes();
 		$this->register_settings_routes();
-		$this->register_workflow_routes();
+		do_action( 'aime_content_register_routes', $this->ns, $this );
 	}
 
 	/* ── Permission callbacks ────────────────────────── */
@@ -137,6 +134,28 @@ class ContentRestController {
 			'permission_callback' => array( $this, 'admin_permission' ),
 		) );
 
+		// GET /content/wp-posts — list existing WP posts for import & refresh.
+		register_rest_route( $this->ns, '/content/wp-posts', array(
+			'methods'             => 'GET',
+			'callback'            => array( $c, 'list_wp_posts' ),
+			'permission_callback' => array( $this, 'admin_permission' ),
+			'args'                => array(
+				'search'    => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
+				'post_type' => array( 'type' => 'string', 'default' => 'post', 'sanitize_callback' => 'sanitize_key' ),
+				'per_page'  => array( 'type' => 'integer', 'default' => 20, 'sanitize_callback' => 'absint' ),
+			),
+		) );
+
+		// POST /content/articles/import-wp-post — import existing WP post into Content Generator.
+		register_rest_route( $this->ns, '/content/articles/import-wp-post', array(
+			'methods'             => 'POST',
+			'callback'            => array( $c, 'import_wp_post' ),
+			'permission_callback' => array( $this, 'admin_permission' ),
+			'args'                => array(
+				'wp_post_id' => array( 'type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint' ),
+			),
+		) );
+
 		// POST /content/articles/bulk
 		register_rest_route( $this->ns, '/content/articles/bulk', array(
 			'methods'             => 'POST',
@@ -175,6 +194,24 @@ class ContentRestController {
 				'brand_voice_id' => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ),
 				'category_ids' => array( 'type' => 'array', 'default' => array(), 'items' => array( 'type' => 'integer' ) ),
 				'tag_ids'    => array( 'type' => 'array', 'default' => array(), 'items' => array( 'type' => 'string' ) ),
+			),
+		) );
+
+		// POST /content/ai/rewrite — inline section rewrite (expand, shorten, clarity, example, tone).
+		register_rest_route( $this->ns, '/content/ai/rewrite', array(
+			'methods'             => 'POST',
+			'callback'            => array( $c, 'rewrite_selection' ),
+			'permission_callback' => array( $this, 'admin_permission' ),
+			'args'                => array(
+				'text'     => array( 'type' => 'string', 'required' => true ),
+				'action'   => array(
+					'type'              => 'string',
+					'default'           => 'clarity',
+					'enum'              => array( 'expand', 'shorten', 'clarity', 'example', 'tone' ),
+					'sanitize_callback' => 'sanitize_key',
+				),
+				'tone'     => array( 'type' => 'string', 'default' => 'professional', 'sanitize_callback' => 'sanitize_text_field' ),
+				'language' => array( 'type' => 'string', 'default' => 'en', 'sanitize_callback' => 'sanitize_text_field' ),
 			),
 		) );
 
@@ -294,44 +331,6 @@ class ContentRestController {
 	 *  PRESETS
 	 * ══════════════════════════════════════════════════════ */
 
-	private function register_preset_routes(): void {
-		$c = new PresetController();
-
-		// GET /content/presets
-		register_rest_route( $this->ns, '/content/presets', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'index' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /content/presets
-		register_rest_route( $this->ns, '/content/presets', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'store' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'name'       => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
-				'tone'       => array( 'type' => 'string', 'default' => 'professional', 'sanitize_callback' => 'sanitize_text_field' ),
-				'style'      => array( 'type' => 'string', 'default' => 'blog_post', 'sanitize_callback' => 'sanitize_text_field' ),
-				'word_count' => array( 'type' => 'integer', 'default' => 1000, 'sanitize_callback' => 'absint' ),
-			),
-		) );
-
-		// PUT /content/presets/{id}
-		register_rest_route( $this->ns, '/content/presets/(?P<id>\d+)', array(
-			'methods'             => 'PUT',
-			'callback'            => array( $c, 'update' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// DELETE /content/presets/{id}
-		register_rest_route( $this->ns, '/content/presets/(?P<id>\d+)', array(
-			'methods'             => 'DELETE',
-			'callback'            => array( $c, 'destroy' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-	}
-
 	/* ══════════════════════════════════════════════════════
 	 *  ANALYTICS
 	 * ══════════════════════════════════════════════════════ */
@@ -386,59 +385,4 @@ class ContentRestController {
 		) );
 	}
 
-	private function register_workflow_routes(): void {
-		$c = new WorkflowController();
-
-		register_rest_route( $this->ns, '/content/articles/(?P<id>\d+)/versions', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_versions' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		register_rest_route( $this->ns, '/content/articles/(?P<id>\d+)/versions/(?P<version_id>\d+)/restore', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'restore_version' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		register_rest_route( $this->ns, '/content/brand-voices', array(
-			array(
-				'methods'             => 'GET',
-				'callback'            => array( $c, 'get_brand_voices' ),
-				'permission_callback' => array( $this, 'admin_permission' ),
-			),
-			array(
-				'methods'             => 'POST',
-				'callback'            => array( $c, 'save_brand_voice' ),
-				'permission_callback' => array( $this, 'admin_permission' ),
-			),
-		) );
-
-		register_rest_route( $this->ns, '/content/brand-voices/generate', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'generate_brand_voice' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'business_name' => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'industry'      => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'audience'      => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'personality'   => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'goals'         => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-			),
-		) );
-
-		register_rest_route( $this->ns, '/content/brand-voices/(?P<id>\d+)', array(
-			array(
-				'methods'             => 'PUT',
-				'callback'            => array( $c, 'save_brand_voice' ),
-				'permission_callback' => array( $this, 'admin_permission' ),
-			),
-			array(
-				'methods'             => 'DELETE',
-				'callback'            => array( $c, 'delete_brand_voice' ),
-				'permission_callback' => array( $this, 'admin_permission' ),
-			),
-		) );
-
-	}
 }

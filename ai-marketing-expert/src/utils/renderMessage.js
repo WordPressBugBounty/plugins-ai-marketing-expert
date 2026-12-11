@@ -77,4 +77,38 @@ export const renderMarkdown = ( text ) => {
 	return html;
 };
 
+/**
+ * Extract unique safe Markdown links `[label](url)` from a bot message so the
+ * chat widget can render them as a clean A2UI-style action button bar below
+ * the message text instead of breaking paragraph flow.
+ *
+ * @param {string} text Raw message content (Markdown).
+ * @return {Array<{label: string, url: string, isMailto: boolean}>} Extracted links (max 6).
+ */
+export const extractMessageLinks = ( text ) => {
+	if ( ! text || typeof text !== 'string' ) return [];
+
+	const seen = new Set();
+	const links = [];
+	const regex = /\[([^\]]+)\]\(([^)\s]+)\)/g;
+	let match;
+
+	while ( ( match = regex.exec( text ) ) !== null ) {
+		const label = match[ 1 ].replace( /\*\*|__|`/g, '' ).trim();
+		const url = match[ 2 ].trim();
+		if ( ! label || ! isSafeUrl( url ) ) continue;
+		const key = url.toLowerCase();
+		if ( seen.has( key ) ) continue;
+		seen.add( key );
+		links.push( {
+			label,
+			url,
+			isMailto: /^mailto:/i.test( url ),
+		} );
+		if ( links.length >= 6 ) break;
+	}
+
+	return links;
+};
+
 export default renderMarkdown;

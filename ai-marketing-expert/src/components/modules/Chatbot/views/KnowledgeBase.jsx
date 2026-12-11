@@ -9,6 +9,8 @@ import { edit, trash } from '@wordpress/icons';
 import useApi from '../../../../hooks/useApi';
 import useSlowWarning from '../../../../hooks/useSlowWarning';
 import Card from '../../../common/Card';
+import ExtensionSlot from '../../../common/ExtensionSlot';
+import ChatbotProPromo from '../ChatbotProPromo';
 import LoadingBtn from '../../../common/LoadingBtn';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
@@ -204,7 +206,9 @@ const KnowledgeBase = ( { onNavigate } ) => {
 			{ /* Index actions */ }
 			<Card title={ __( 'Content Indexing', 'ai-marketing-expert' ) }>
 				<p className="description" style={ { marginBottom: 16 } }>
-					{ __( 'Index your WordPress content and WooCommerce products so the chatbot can answer questions about your site.', 'ai-marketing-expert' ) }
+					{ window.aimeSDK?.hasSlot?.( 'chatbot.knowledge.woo-index' )
+						? __( 'Index your WordPress content and WooCommerce products so the chatbot can answer questions about your site.', 'ai-marketing-expert' )
+						: __( 'Index your WordPress posts and pages so the chatbot can answer questions about your site.', 'ai-marketing-expert' ) }
 				</p>
 
 				{ ! botFilter && (
@@ -237,41 +241,28 @@ const KnowledgeBase = ( { onNavigate } ) => {
 				) }
 
 				{ botFilter && (
-					<div style={ { display: 'flex', gap: 8, flexWrap: 'wrap' } }>
-						{ indexing ? (
-							<LoadingBtn>{ __( 'Indexing...', 'ai-marketing-expert' ) }</LoadingBtn>
-						) : (
-							<Button
-								variant="secondary"
-								onClick={ () => handleTriggerIndex( 'wp_content' ) }
-							>
-								{ __( 'Index WordPress Content', 'ai-marketing-expert' ) }
-							</Button>
+					<>
+						<div style={ { display: 'flex', gap: 8, flexWrap: 'wrap' } }>
+							{ indexing ? (
+								<LoadingBtn>{ __( 'Indexing...', 'ai-marketing-expert' ) }</LoadingBtn>
+							) : (
+								<Button
+									variant="secondary"
+									onClick={ () => handleTriggerIndex( 'wp_content' ) }
+								>
+									{ __( 'Index WordPress Content', 'ai-marketing-expert' ) }
+								</Button>
+							) }
+							<ExtensionSlot
+								name="chatbot.knowledge.woo-index"
+								indexing={ indexing }
+								onTriggerIndex={ handleTriggerIndex }
+							/>
+						</div>
+						{ ! window.aimeSDK?.hasSlot?.( 'chatbot.knowledge.woo-index' ) && (
+							<ChatbotProPromo feature="woo-a2ui" />
 						) }
-						{ indexing ? (
-							<LoadingBtn>{ __( 'Indexing...', 'ai-marketing-expert' ) }</LoadingBtn>
-						) : (
-							<Button
-								variant="secondary"
-								onClick={ () => handleTriggerIndex( 'woo_product' ) }
-							>
-								{ __( 'Index WooCommerce Products', 'ai-marketing-expert' ) }
-							</Button>
-						) }
-						{ indexing ? (
-							<LoadingBtn primary>{ __( 'Indexing...', 'ai-marketing-expert' ) }</LoadingBtn>
-						) : (
-							<Button
-								variant="primary"
-								onClick={ async () => {
-									await handleTriggerIndex( 'wp_content' );
-									await handleTriggerIndex( 'woo_product' );
-								} }
-							>
-								{ __( 'Index All Website Data', 'ai-marketing-expert' ) }
-							</Button>
-						) }
-					</div>
+					</>
 				) }
 			</Card>
 

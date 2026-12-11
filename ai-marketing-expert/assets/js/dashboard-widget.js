@@ -128,7 +128,6 @@
 				setText('aime-dw-auto-runs', d.auto.runs_this_month);
 				var limitEl = document.getElementById('aime-dw-auto-runs-limit');
 				if (limitEl) {
-					limitEl.textContent = d.auto.runs_monthly_limit ? '/' + d.auto.runs_monthly_limit : '';
 				}
 				setText('aime-dw-auto-next', formatNextRun(d.auto.next_run_at));
 

@@ -28,7 +28,11 @@ class KnowledgeIndexer {
 			case 'wp_content':
 				return $this->index_wp_content( $bot_id, $post_type );
 			case 'woo_product':
-				return $this->index_woo_products( $bot_id );
+				$ext = apply_filters( 'aime_chatbot_index_knowledge_type', null, $bot_id, $type, $this );
+				if ( is_array( $ext ) ) {
+					return $ext;
+				}
+				return array( 'indexed' => 0, 'errors' => array( __( 'WooCommerce Product Indexing is available in AI Marketing Expert Pro.', 'ai-marketing-expert' ) ) );
 			default:
 				return array( 'indexed' => 0, 'skipped' => 0, 'errors' => array( __( 'Unknown content type.', 'ai-marketing-expert' ) ) );
 		}

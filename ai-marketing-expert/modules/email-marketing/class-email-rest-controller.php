@@ -12,7 +12,6 @@ namespace WPSpace\AiMarketingExpert\Modules\EmailMarketing;
 
 use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\SubscriberController;
 use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\CampaignController;
-use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\FunnelController;
 use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\TemplateController;
 use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\SettingsController;
 use WPSpace\AiMarketingExpert\Modules\EmailMarketing\Controllers\AnalyticsController;
@@ -38,12 +37,12 @@ class EmailRestController {
 	public function register_routes(): void {
 		$this->register_subscriber_routes();
 		$this->register_campaign_routes();
-		$this->register_funnel_routes();
 		$this->register_template_routes();
 		$this->register_settings_routes();
 		$this->register_analytics_routes();
 		$this->register_ai_routes();
 		$this->register_smtp_routes();
+		do_action( 'aime_email_register_routes', $this->ns, $this );
 		// Tracking is handled via init hook (query-string URLs), not REST routes.
 	}
 
@@ -321,109 +320,6 @@ class EmailRestController {
 			),
 		) );
 
-		// GET /email/deliverability/settings (admin)
-		register_rest_route( $this->ns, '/email/deliverability/settings', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_deliverability_settings' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/deliverability/settings (admin)
-		register_rest_route( $this->ns, '/email/deliverability/settings', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'save_deliverability_settings' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/deliverability/test-imap (admin)
-		register_rest_route( $this->ns, '/email/deliverability/test-imap', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'test_imap_endpoint' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/deliverability/sync-esp (admin)
-		register_rest_route( $this->ns, '/email/deliverability/sync-esp', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'sync_esp_endpoint' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// GET /email/leads/quota (admin)
-		register_rest_route( $this->ns, '/email/leads/quota', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_lead_quota_endpoint' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// GET /email/leads/search (admin)
-		register_rest_route( $this->ns, '/email/leads/search', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'search_leads' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'industry'     => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'role'         => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'location'     => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'company_size' => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'keyword'      => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'limit'        => array( 'type' => 'integer', 'default' => 10, 'sanitize_callback' => 'absint' ),
-				'page'         => array( 'type' => 'integer', 'default' => 1, 'sanitize_callback' => 'absint' ),
-				'per_page'     => array( 'type' => 'integer', 'default' => 10, 'sanitize_callback' => 'absint' ),
-			),
-		) );
-
-		// POST /email/leads/import (admin)
-		register_rest_route( $this->ns, '/email/leads/import', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'import_leads' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'leads'     => array( 'type' => 'array', 'required' => true ),
-				'list_id'   => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ),
-				'tag_names' => array( 'type' => 'array', 'default' => array() ),
-			),
-		) );
-
-		// GET /email/leads/autopilot (admin)
-		register_rest_route( $this->ns, '/email/leads/autopilot', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_autopilot_config' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/leads/autopilot (admin)
-		register_rest_route( $this->ns, '/email/leads/autopilot', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'save_autopilot_config' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'enabled'        => array( 'type' => 'boolean', 'default' => false ),
-				'mode'           => array( 'type' => 'string', 'default' => 'filters', 'enum' => array( 'filters', 'prompt' ) ),
-				'industry'       => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'role'           => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'location'       => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'company_size'   => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'keyword'        => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'prompt'         => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'daily_target'   => array( 'type' => 'integer', 'default' => 25, 'sanitize_callback' => 'absint' ),
-				'target_list_id' => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ),
-			),
-		) );
-
-		// POST /email/leads/autopilot/run (admin)
-		register_rest_route( $this->ns, '/email/leads/autopilot/run', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'run_autopilot' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/leads/autopilot/reset-pointer (admin)
-		register_rest_route( $this->ns, '/email/leads/autopilot/reset-pointer', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'reset_autopilot_pointer' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
 	}
 
 	/* ══════════════════════════════════════════════════════
@@ -510,16 +406,6 @@ class EmailRestController {
 			'permission_callback' => array( $this, 'admin_permission' ),
 		) );
 
-		// POST /email/campaigns/{id}/variant
-		register_rest_route( $this->ns, '/email/campaigns/(?P<id>\d+)/variant', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'create_variant' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'email_subject' => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
-
 		// GET /email/campaigns/{id}/progress
 		register_rest_route( $this->ns, '/email/campaigns/(?P<id>\d+)/progress', array(
 			'methods'             => 'GET',
@@ -542,90 +428,6 @@ class EmailRestController {
 	 *  AUTOMATIONS / FUNNELS
 	 * ══════════════════════════════════════════════════════ */
 
-	private function register_funnel_routes(): void {
-		$c = new FunnelController();
-
-		// GET /email/automations
-		register_rest_route( $this->ns, '/email/automations', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'index' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'page'    => array( 'type' => 'integer', 'default' => 1 ),
-				'per_page' => array( 'type' => 'integer', 'default' => 20 ),
-				'status'  => array( 'type' => 'string', 'default' => '' ),
-			),
-		) );
-
-		// POST /email/automations
-		register_rest_route( $this->ns, '/email/automations', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'store' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'title' => array( 'type' => 'string', 'required' => true ),
-			),
-		) );
-
-		// GET /email/automations/{id}
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'show' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// PUT /email/automations/{id}
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)', array(
-			'methods'             => 'PUT',
-			'callback'            => array( $c, 'update' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// DELETE /email/automations/{id}
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)', array(
-			'methods'             => 'DELETE',
-			'callback'            => array( $c, 'destroy' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// POST /email/automations/{id}/duplicate
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)/duplicate', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'duplicate' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// PUT /email/automations/{id}/sequences
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)/sequences', array(
-			'methods'             => 'PUT',
-			'callback'            => array( $c, 'save_sequences' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'sequences' => array( 'type' => 'array', 'required' => true ),
-			),
-		) );
-
-		// GET /email/automations/{id}/subscribers
-		register_rest_route( $this->ns, '/email/automations/(?P<id>\d+)/subscribers', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_subscribers' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// GET /email/automations/triggers
-		register_rest_route( $this->ns, '/email/automations/triggers', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_triggers' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-
-		// GET /email/automations/actions
-		register_rest_route( $this->ns, '/email/automations/actions', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'get_actions' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
-	}
 
 	/* ══════════════════════════════════════════════════════
 	 *  TEMPLATES
@@ -988,12 +790,6 @@ class EmailRestController {
 			'permission_callback' => array( $this, 'admin_permission' ),
 		) );
 
-		// GET /email/ai/ab-test-analysis/{id}
-		register_rest_route( $this->ns, '/email/ai/ab-test-analysis/(?P<id>\d+)', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'ab_test_analysis' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
 	}
 
 	/* ══════════════════════════════════════════════════════

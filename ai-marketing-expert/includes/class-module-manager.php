@@ -60,8 +60,23 @@ class ModuleManager {
 		// Scan modules directory.
 		$dirs = glob( $modules_dir . '*', GLOB_ONLYDIR );
 
+		// Core free modules bundled with this plugin. External add-ons (such as
+		// Workflow Automation in AI Marketing Expert Pro) register via
+		// `aime_register_modules`. Skipping unknown/stale folders prevents fatal
+		// errors if an older version is overwritten without deleting old folders.
+		$core_modules = array(
+			'chatbot',
+			'content-generator',
+			'email-marketing',
+			'seo',
+			'social-media',
+		);
+
 		foreach ( $dirs as $dir ) {
-			$module_id   = basename( $dir );
+			$module_id = basename( $dir );
+			if ( ! in_array( $module_id, $core_modules, true ) ) {
+				continue;
+			}
 			$module_file = $dir . '/class-' . $module_id . '-module.php';
 
 			if ( file_exists( $module_file ) ) {

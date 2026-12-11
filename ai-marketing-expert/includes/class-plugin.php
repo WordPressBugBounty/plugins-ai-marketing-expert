@@ -184,7 +184,6 @@ final class Plugin {
 		add_action( 'aime_daily_cleanup', array( JobQueue::class, 'cleanup' ) );
 		add_action( 'aime_daily_cleanup', array( UsageTracker::class, 'cleanup' ) );
 		add_action( 'aime_daily_cleanup', 'aime_prune_logs' );
-		add_action( 'aime_process_bounce_mailbox', array( ImapBounceService::class, 'process_mailbox' ) );
 
 		// WooCommerce abandoned cart tracker & recovery engine.
 		if ( class_exists( 'WooCommerce' ) ) {

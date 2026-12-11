@@ -742,8 +742,30 @@ class ChatbotModule extends Module {
 		}
 
 		// Resolve theme preset colours and merge with any custom overrides.
-		$theme_preset  = Services\WidgetService::get_theme( $effective_theme );
-		$theme_config  = array_merge( $theme_preset, $theme_config );
+		$raw_theme_config = $theme_config;
+		$theme_preset     = Services\WidgetService::get_theme( $effective_theme );
+		$theme_config     = array_merge( $theme_preset, $theme_config );
+
+		// Ensure a user-selected primary_color propagates consistently across theme slots.
+		$custom_primary = ! empty( $raw_theme_config['primary_color'] )
+			? $raw_theme_config['primary_color']
+			: ( $raw_theme_config['primaryColor'] ?? '' );
+		if ( ! empty( $custom_primary ) ) {
+			$theme_config['primary_color'] = $custom_primary;
+			$theme_config['primaryColor']  = $custom_primary;
+			if ( empty( $raw_theme_config['bubbleBg'] ) ) {
+				$theme_config['bubbleBg'] = $custom_primary;
+			}
+			if ( empty( $raw_theme_config['userBubbleBg'] ) ) {
+				$theme_config['userBubbleBg'] = $custom_primary;
+			}
+			if ( empty( $raw_theme_config['headerBg'] ) && 'default' === $effective_theme ) {
+				$theme_config['headerBg'] = $custom_primary;
+			}
+			if ( empty( $raw_theme_config['headerText'] ) && 'minimal' === $effective_theme ) {
+				$theme_config['headerText'] = $custom_primary;
+			}
+		}
 		$global_defaults = array(
 			'enable_sound_notification' => true,
 			'poll_interval_seconds'     => 5,
@@ -764,21 +786,35 @@ class ChatbotModule extends Module {
 		$theme_config['enable_typing_indicator'] = ! empty( $gs['enable_typing_indicator'] );
 		$theme_config['enable_read_receipts']    = ! empty( $gs['enable_read_receipts'] );
 
-		wp_localize_script( 'aime-chatbot-widget', 'aimeChatbot', array(
-			'restUrl'       => rest_url( aime_rest_namespace() . '/chatbot/public' ),
-			'nonce'         => wp_create_nonce( 'wp_rest' ),
-			'botId'         => (int) $bot->id,
-			'botName'       => $bot->name,
-			'welcomeMsg'    => $bot->welcome_message ?: __( 'Hi! How can I help you today?', 'ai-marketing-expert' ),
-			'offlineMsg'    => $bot->offline_message ?: '',
-			'themeId'       => $effective_theme,
-			'themeConfig'   => $theme_config,
-			'leadConfig'    => $lead_config,
-			'visitorId'     => $visitor_id,
-			'businessHours' => json_decode( $bot->business_hours ?: '{}', true ) ?: array(),
-			'siteUrl'       => home_url(),
-			'siteName'      => get_bloginfo( 'name' ),
-		) );
+		$widget_config = apply_filters(
+			'aime_chatbot_widget_config',
+			array(
+				'restUrl'       => rest_url( aime_rest_namespace() . '/chatbot/public' ),
+				'nonce'         => wp_create_nonce( 'wp_rest' ),
+				'botId'         => (int) $bot->id,
+				'botName'       => $bot->name,
+				'welcomeMsg'    => $bot->welcome_message ?: __( 'Hi! How can I help you today?', 'ai-marketing-expert' ),
+				'offlineMsg'    => $bot->offline_message ?: '',
+				'themeId'       => $effective_theme,
+				'themeConfig'   => $theme_config,
+				'leadConfig'    => $lead_config,
+				'visitorId'     => $visitor_id,
+				'businessHours' => json_decode( $bot->business_hours ?: '{}', true ) ?: array(),
+				'siteUrl'       => home_url(),
+				'siteName'      => get_bloginfo( 'name' ),
+			),
+			$bot,
+			$theme_config
+		);
+
+		wp_localize_script( 'aime-chatbot-widget', 'aimeChatbot', $widget_config );
+
+		/**
+		 * Allow add-ons (e.g. AI Marketing Expert Pro Google A2UI WooCommerce)
+		 * to enqueue additional chatbot widget scripts and styles.
+		 */
+		do_action( 'aime_chatbot_enqueue_widget_assets' );
+
 	}
 
 	public function render_widget(): void {

@@ -6,7 +6,7 @@
  */
 
 /* ── Variables ─────────────────────────────────── */
-.aime-chat-widget {
+#aime-chatbot-widget .aime-chat-widget {
 	--aime-chat-primary: #4f46e5;
 	--aime-chat-primary-hover: #4338ca;
 	--aime-chat-bg: #ffffff;
@@ -23,19 +23,77 @@
 	--aime-chat-offset-y: 0px;
 	--aime-chat-offset-x: 0px;
 
-	position: fixed;
-	z-index: 99999;
-	font-family: var(--aime-chat-font);
-	font-size: 14px;
-	line-height: 1.5;
-	color: var(--aime-chat-text);
-	box-sizing: border-box;
+	position: fixed !important;
+	z-index: 99999 !important;
+	font-family: var(--aime-chat-font) !important;
+	font-size: 14px !important;
+	font-weight: 400 !important;
+	font-style: normal !important;
+	line-height: 1.5 !important;
+	letter-spacing: normal !important;
+	text-transform: none !important;
+	text-shadow: none !important;
+	text-align: left !important;
+	color: var(--aime-chat-text) !important;
+	background: transparent !important;
+	box-sizing: border-box !important;
+	-webkit-font-smoothing: antialiased;
 	transform: translate(var(--aime-chat-offset-x), var(--aime-chat-offset-y));
 
 	*,
 	*::before,
 	*::after {
-		box-sizing: border-box;
+		box-sizing: border-box !important;
+		font-family: inherit;
+		letter-spacing: normal;
+		text-transform: none;
+		text-shadow: none;
+	}
+
+	/* Hardened element resets to block aggressive light/dark WP theme styles */
+	button {
+		appearance: none;
+		-webkit-appearance: none;
+		background-image: none !important;
+		min-height: 0 !important;
+		min-width: 0 !important;
+		margin: 0;
+		font-family: var(--aime-chat-font) !important;
+		font-style: normal !important;
+		letter-spacing: normal !important;
+		text-transform: none !important;
+		text-shadow: none !important;
+		box-shadow: none;
+	}
+
+	input,
+	textarea {
+		appearance: none;
+		-webkit-appearance: none;
+		background-image: none !important;
+		min-height: 0 !important;
+		margin: 0;
+		font-family: var(--aime-chat-font) !important;
+		font-weight: 400 !important;
+		font-style: normal !important;
+		letter-spacing: normal !important;
+		text-transform: none !important;
+		box-shadow: none !important;
+	}
+
+	p,
+	h1,
+	h2,
+	h3,
+	h4,
+	ul,
+	li,
+	span,
+	label {
+		font-family: inherit !important;
+		letter-spacing: normal !important;
+		text-transform: none !important;
+		text-shadow: none !important;
 	}
 
 	/* ── Positions ─────────────────────────────────── */
@@ -61,14 +119,14 @@
 }
 
 /* ── Bubble ──────────────────────────────────────── */
-.aime-chat-bubble {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-bubble {
 	position: relative;
 	width: var(--aime-chat-bubble-size);
 	height: var(--aime-chat-bubble-size);
 	border-radius: 50%;
-	background: var(--aime-chat-bubble-bg, var(--aime-chat-primary));
-	color: var(--aime-chat-bubble-text, #fff);
-	border: none;
+	background: var(--aime-chat-bubble-bg, var(--aime-chat-primary)) !important;
+	color: var(--aime-chat-bubble-text, #fff) !important;
+	border: none !important;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
@@ -76,7 +134,7 @@
 	box-shadow: 0 4px 14px rgba(0, 0, 0, 0.15);
 	transition: transform 0.2s ease, box-shadow 0.2s ease;
 	outline: none;
-    padding: 0;
+    padding: 0 !important;
 
 	&:hover {
 		transform: scale(1.08);
@@ -120,14 +178,15 @@
 }
 
 /* ── Chat Window ─────────────────────────────────── */
-.aime-chat-window {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-window {
 	position: absolute;
 	bottom: calc(var(--aime-chat-bubble-size) + 16px);
 	right: 0;
 	width: var(--aime-chat-window-width);
 	height: var(--aime-chat-window-height);
-	background: var(--aime-chat-bg);
-	border-radius: var(--aime-chat-radius);
+	background: var(--aime-chat-bg) !important;
+	color: var(--aime-chat-text) !important;
+	border-radius: var(--aime-chat-radius) !important;
 	box-shadow: var(--aime-chat-shadow);
 	display: flex;
 	flex-direction: column;
@@ -163,7 +222,7 @@
 }
 
 /* ── Header ──────────────────────────────────────── */
-.aime-chat-header {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -211,7 +270,7 @@
 	}
 }
 
-.aime-chat-avatar {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-avatar {
 	width: 36px;
 	height: 36px;
 	border-radius: 50%;
@@ -228,7 +287,7 @@
 }
 
 /* ── GDPR Consent ────────────────────────────────── */
-.aime-chat-consent {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-consent {
 	flex: 1;
 	display: flex;
 	flex-direction: column;
@@ -245,10 +304,10 @@
 	}
 
 	&-btn {
-		background: var(--aime-chat-primary);
-		color: #fff;
-		border: none;
-		border-radius: 8px;
+		background: var(--aime-chat-primary) !important;
+		color: #fff !important;
+		border: none !important;
+		border-radius: 8px !important;
 		padding: 10px 24px;
 		font-size: 14px;
 		font-weight: 600;
@@ -267,7 +326,7 @@
 }
 
 /* ── Messages ────────────────────────────────────── */
-.aime-chat-messages {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-messages {
 	flex: 1;
 	overflow-y: auto;
 	padding: 16px;
@@ -292,7 +351,7 @@
 }
 
 /* ── Message Bubble ──────────────────────────────── */
-.aime-chat-msg {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-msg {
 	display: flex;
 	align-items: flex-end;
 	gap: 8px;
@@ -306,6 +365,10 @@
 			background: var(--aime-chat-user-bubble-bg, var(--aime-chat-primary));
 			color: var(--aime-chat-user-bubble-text, #fff);
 			border-radius: 16px 16px 4px 16px;
+
+			.aime-msg-link {
+				color: inherit;
+			}
 		}
 
 		.aime-chat-msg-time {
@@ -367,19 +430,23 @@
 		white-space: pre-wrap;
 
 		.aime-msg-link {
-			display: inline-block;
-			margin: 2px 0;
-			padding: 6px 14px;
-			background: var(--aime-chat-primary);
-			color: #fff;
-			border-radius: 8px;
-			text-decoration: none;
+			display: inline;
+			margin: 0;
+			padding: 0;
+			background: transparent !important;
+			border: none !important;
+			border-radius: 0;
+			color: var(--aime-chat-primary);
+			text-decoration: underline;
+			text-underline-offset: 2px;
+			text-decoration-thickness: 1.25px;
 			font-weight: 600;
-			font-size: 13px;
-			line-height: 1.4;
+			font-size: inherit;
+			line-height: inherit;
+			transition: opacity 0.15s ease;
 
 			&:hover {
-				opacity: 0.9;
+				opacity: 0.78;
 			}
 		}
 
@@ -397,6 +464,59 @@
 			padding: 1px 4px;
 			border-radius: 4px;
 			font-size: 12px;
+		}
+	}
+
+	.aime-chat-a2ui-links {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		margin-top: 10px;
+		padding-top: 10px;
+		border-top: 1px solid var(--aime-chat-border);
+	}
+
+	.aime-chat-a2ui-link-btn {
+		display: inline-flex !important;
+		align-items: center;
+		gap: 6px;
+		max-width: 100%;
+		padding: 6px 11px !important;
+		background: #ffffff !important;
+		color: var(--aime-chat-primary) !important;
+		border: 1px solid var(--aime-chat-border) !important;
+		border-radius: 999px !important;
+		font-size: 12.5px !important;
+		font-weight: 600 !important;
+		line-height: 1.3 !important;
+		text-decoration: none !important;
+		box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+		transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.16s ease, background-color 0.16s ease, color 0.16s ease;
+
+		&__label {
+			overflow: hidden;
+			text-overflow: ellipsis;
+			white-space: nowrap;
+		}
+
+		&__icon {
+			flex-shrink: 0;
+			opacity: 0.8;
+			transition: transform 0.16s ease, opacity 0.16s ease;
+		}
+
+		&:hover,
+		&:focus-visible {
+			background: var(--aime-chat-primary) !important;
+			border-color: var(--aime-chat-primary) !important;
+			color: #ffffff !important;
+			transform: translateY(-1px);
+			outline: none;
+
+			.aime-chat-a2ui-link-btn__icon {
+				opacity: 1;
+				transform: translate(1px, -1px);
+			}
 		}
 	}
 
@@ -443,7 +563,7 @@
 }
 
 /* ── Product Recommendation Card ─────────────────── */
-.aime-chat-product-card {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-product-card {
 	display: flex;
 	gap: 10px;
 	background: var(--aime-chat-bg);
@@ -551,7 +671,7 @@
 }
 
 /* ── Typing Indicator ────────────────────────────── */
-.aime-chat-typing {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-typing {
 	display: flex;
 	align-items: center;
 	gap: 8px;
@@ -595,7 +715,7 @@
 }
 
 /* ── Input Bar ───────────────────────────────────── */
-.aime-chat-input {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-input {
 	display: flex;
 	align-items: flex-end;
 	gap: 8px;
@@ -614,11 +734,13 @@
 		line-height: 1.4;
 		resize: none;
 		outline: none;
-		color: var(--aime-chat-text);
-		background: var(--aime-chat-input-bg, var(--aime-chat-bg));
+		color: var(--aime-chat-text) !important;
+		background: var(--aime-chat-input-bg, var(--aime-chat-bg)) !important;
 		transition: border-color 0.15s;
-		max-height: 100px;
-		overflow-y: auto;
+		height: auto;
+		min-height: 40px !important;
+		max-height: 112px !important;
+		overflow-y: hidden;
 
 		&::placeholder {
 			color: var(--aime-chat-text-muted);
@@ -640,9 +762,10 @@
 		border-radius: 50%;
 		border: none;
 		padding: 0;
-		background: var(--aime-chat-primary);
-		color: #fff;
-		cursor: pointer;
+		background: var(--aime-chat-primary) !important;
+		color: #fff !important;
+		border: none !important;
+		cursor: pointer !important;
 		display: flex;
 		align-items: center;
 		justify-content: center;
@@ -672,7 +795,7 @@
 }
 
 /* ── Lead Form ───────────────────────────────────── */
-.aime-chat-lead {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-lead {
 	padding: 16px;
 	border-top: 1px solid var(--aime-chat-border);
 	background: var(--aime-chat-surface);
@@ -705,9 +828,9 @@
 		padding: 8px 12px;
 		font-family: var(--aime-chat-font);
 		font-size: 13px;
-		color: var(--aime-chat-text);
-		background: var(--aime-chat-bg);
-		outline: none;
+		color: var(--aime-chat-text) !important;
+		background: var(--aime-chat-bg) !important;
+		outline: none !important;
 		transition: border-color 0.15s;
 
 		&::placeholder {
@@ -753,8 +876,9 @@
 	}
 
 	&-dismiss {
-		background: none;
-		border: 1px solid var(--aime-chat-border);
+		background: transparent !important;
+		border: 1px solid var(--aime-chat-border) !important;
+		color: var(--aime-chat-text-muted) !important;
 		border-radius: 8px;
 		padding: 8px 12px;
 		font-size: 13px;
@@ -780,7 +904,7 @@
 }
 
 /* ── Powered By ──────────────────────────────────── */
-.aime-chat-powered {
+#aime-chatbot-widget .aime-chat-widget .aime-chat-powered {
 	padding: 6px 16px 8px;
 	text-align: center;
 	flex-shrink: 0;
@@ -803,7 +927,7 @@
 }
 
 /* ── Theme: Modern ───────────────────────────────── */
-.aime-chat-theme--modern {
+#aime-chatbot-widget .aime-chat-widget.aime-chat-theme--modern {
 	--aime-chat-radius: 16px;
 	--aime-chat-shadow: 0 12px 40px rgba(0, 0, 0, 0.15);
 
@@ -818,12 +942,13 @@
 	}
 
 	.aime-chat-msg--bot .aime-chat-msg-bubble {
-		background: linear-gradient(135deg, #f8fafc, #f1f5f9);
+		background: var(--aime-chat-ai-bubble-bg, var(--aime-chat-surface)) !important;
+		color: var(--aime-chat-ai-bubble-text, var(--aime-chat-text)) !important;
 	}
 }
 
 /* ── Theme: Minimal ──────────────────────────────── */
-.aime-chat-theme--minimal {
+#aime-chatbot-widget .aime-chat-widget.aime-chat-theme--minimal {
 	--aime-chat-radius: 8px;
 	--aime-chat-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 
@@ -867,11 +992,11 @@
 	// Remove transform from the widget wrapper so that position:fixed on
 	// .aime-chat-window is relative to the viewport, not the transformed ancestor.
 	// A CSS transform creates a new containing block that breaks fixed positioning.
-	.aime-chat-widget {
+	#aime-chatbot-widget .aime-chat-widget {
 		transform: none !important;
 	}
 
-	.aime-chat-window {
+	#aime-chatbot-widget .aime-chat-widget .aime-chat-window {
 		position: fixed;
 		top: 0;
 		left: 0;
@@ -881,5 +1006,38 @@
 		height: 100%;
 		border-radius: 0;
 		z-index: 100000;
+	}
+}
+
+/* Quick-Reply Starter Chips */
+#aime-chatbot-widget .aime-chat-widget .aime-chat-starters {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	padding: 6px 14px 10px;
+}
+
+#aime-chatbot-widget .aime-chat-widget .aime-chat-starter-chip {
+	appearance: none;
+	border: 1px solid var(--aime-chat-primary, #4f46e5) !important;
+	background: var(--aime-chat-bg, #ffffff) !important;
+	color: var(--aime-chat-primary, #4f46e5) !important;
+	border-radius: 999px;
+	padding: 5px 11px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 1.3;
+	cursor: pointer;
+	transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease;
+
+	&:hover:not(:disabled) {
+		background: var(--aime-chat-primary, #4f46e5) !important;
+		color: #ffffff !important;
+		transform: translateY(-1px);
+	}
+
+	&:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 }

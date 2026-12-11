@@ -8,6 +8,7 @@ import { Button, SelectControl, SearchControl, CheckboxControl, TextControl } fr
 import { edit, seen, trash, copy, published } from '@wordpress/icons';
 import useApi from '../../../hooks/useApi';
 import Card from '../../common/Card';
+import ExtensionSlot from '../../common/ExtensionSlot';
 import Loader from '../../common/Loader';
 import ConfirmModal from '../../common/ConfirmModal';
 import { toast } from '../../common/Toast';
@@ -21,6 +22,11 @@ const Articles = ( { onNavigate } ) => {
 	const [ search, setSearch ] = useState( '' );
 	const [ statusFilter, setStatusFilter ] = useState( '' );
 	const [ selected, setSelected ] = useState( [] );
+	const [ showWpImport, setShowWpImport ] = useState( false );
+	const [ wpSearch, setWpSearch ] = useState( '' );
+	const [ wpPosts, setWpPosts ] = useState( [] );
+	const [ wpLoading, setWpLoading ] = useState( false );
+	const [ importingId, setImportingId ] = useState( 0 );
 	const [ confirmDelete, setConfirmDelete ] = useState( null );
 	const [ scheduleEdits, setScheduleEdits ] = useState( {} );
 	const [ savingSchedule, setSavingSchedule ] = useState( 0 );
@@ -144,11 +150,49 @@ const Articles = ( { onNavigate } ) => {
 		...Object.entries( ARTICLE_STATUS_LABELS ).map( ( [ val, lab ] ) => ( { label: lab, value: val } ) ),
 	];
 
+	const fetchWpPosts = async ( query = '' ) => {
+		setWpLoading( true );
+		try {
+			const res = await get( '/content/wp-posts', { search: query, per_page: 20 } );
+			setWpPosts( Array.isArray( res?.items ) ? res.items : [] );
+		} catch ( e ) {
+			setWpPosts( [] );
+		} finally {
+			setWpLoading( false );
+		}
+	};
+
+	const openWpImportModal = () => {
+		setShowWpImport( true );
+		setWpSearch( '' );
+		fetchWpPosts( '' );
+	};
+
+	const handleImportWpPost = async ( wpPostId ) => {
+		setImportingId( wpPostId );
+		try {
+			const res = await post( '/content/articles/import-wp-post', { wp_post_id: Number( wpPostId ) } );
+			setShowWpImport( false );
+			toast( res?.message || __( 'Post imported!', 'ai-marketing-expert' ), 'success' );
+			if ( res?.id ) {
+				onNavigate( 'edit-article', { id: res.id } );
+			}
+		} catch ( e ) {
+			toast( e?.message || __( 'Could not import post.', 'ai-marketing-expert' ), 'error' );
+		} finally {
+			setImportingId( 0 );
+		}
+	};
+
 	return (
 		<div className="aime-articles-list">
 			<div className="aime-page-header">
 				<h2>{ __( 'Articles', 'ai-marketing-expert' ) } <span className="aime-count">({ total })</span></h2>
 				<div className="aime-page-header-actions">
+					<ExtensionSlot name="content.articles.header_actions" onNavigate={ onNavigate } />
+					<Button variant="secondary" onClick={ openWpImportModal }>
+						{ __( 'Import WP Post', 'ai-marketing-expert' ) }
+					</Button>
 					<Button variant="primary" onClick={ () => onNavigate( 'new-article' ) }>
 						{ __( '+ New Article', 'ai-marketing-expert' ) }
 					</Button>
@@ -338,6 +382,54 @@ const Articles = ( { onNavigate } ) => {
 					onConfirm={ () => handleDelete( confirmDelete ) }
 					onCancel={ () => setConfirmDelete( null ) }
 				/>
+			) }
+
+			{ showWpImport && (
+				<div className="aime-modal-backdrop" onClick={ () => setShowWpImport( false ) }>
+					<div className="aime-wp-import-modal" onClick={ ( e ) => e.stopPropagation() }>
+						<div className="aime-wp-import-modal__head">
+							<h3>{ __( 'Import & Refresh Existing WordPress Post', 'ai-marketing-expert' ) }</h3>
+							<button type="button" className="aime-wp-import-modal__close" onClick={ () => setShowWpImport( false ) }>&times;</button>
+						</div>
+						<div className="aime-wp-import-modal__search">
+							<SearchControl
+								value={ wpSearch }
+								onChange={ ( v ) => { setWpSearch( v ); fetchWpPosts( v ); } }
+								placeholder={ __( 'Search WordPress posts by title…', 'ai-marketing-expert' ) }
+							/>
+						</div>
+						<div className="aime-wp-import-modal__body">
+							{ wpLoading ? (
+								<Loader variant="lines" text={ __( 'Loading WordPress posts…', 'ai-marketing-expert' ) } />
+							) : wpPosts.length === 0 ? (
+								<p className="aime-empty-msg">{ __( 'No WordPress posts found.', 'ai-marketing-expert' ) }</p>
+							) : (
+								<ul className="aime-wp-import-list">
+									{ wpPosts.map( ( p ) => (
+										<li key={ p.id } className="aime-wp-import-item">
+											<div className="aime-wp-import-item__info">
+												<strong>{ p.title }</strong>
+												<span>{ `${ p.status } · ${ p.word_count } words · ${ p.date }` }</span>
+											</div>
+											<Button
+												variant={ p.imported_article_id ? 'secondary' : 'primary' }
+												size="small"
+												disabled={ importingId === p.id }
+												onClick={ () => handleImportWpPost( p.id ) }
+											>
+												{ importingId === p.id
+													? __( 'Importing…', 'ai-marketing-expert' )
+													: p.imported_article_id
+														? __( 'Open Imported', 'ai-marketing-expert' )
+														: __( 'Import & Optimize', 'ai-marketing-expert' ) }
+											</Button>
+										</li>
+									) ) }
+								</ul>
+							) }
+						</div>
+					</div>
+				</div>
 			) }
 		</div>
 	);

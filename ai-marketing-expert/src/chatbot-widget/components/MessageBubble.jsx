@@ -1,18 +1,16 @@
 /**
  * MessageBubble — individual message display.
+ *
+ * Supports external declarative action renderers (e.g. Google A2UI surfaces)
+ * registered via `window.aimeChatWidget.registerRenderer( type, Component )`.
  */
 
-import { renderMarkdown } from '../../utils/renderMessage';
+import { useState, useEffect } from '@wordpress/element';
+import { renderMarkdown, extractMessageLinks } from '../../utils/renderMessage';
 import sanitizeHtml from '../../utils/sanitizeHtml';
-import ProductCard from './ProductCard';
 
-/**
- * Parse a created_at timestamp. Server sends MySQL UTC datetime
- * ("2026-03-02 06:51:34") while optimistic messages use ISO.
- */
 const formatTime = ( dt ) => {
 	if ( ! dt ) return '';
-	// Already ISO with timezone → use as-is; otherwise append Z for UTC.
 	const d = ( dt.includes( 'T' ) || dt.endsWith( 'Z' ) )
 		? new Date( dt )
 		: new Date( dt.replace( ' ', 'T' ) + 'Z' );
@@ -24,14 +22,19 @@ const MessageBubble = ( { message, readReceiptId } ) => {
 	const { sender_type, content, created_at } = message;
 	const isVisitor = sender_type === 'visitor';
 	const isSystem = sender_type === 'system';
+	const [ , setRenderTick ] = useState( 0 );
 
-	// Product recommendation cards: live responses carry `actions` on the
-	// message itself; messages restored from history/polling carry them in
-	// persisted `metadata.actions`.
+	useEffect( () => {
+		const onUpdate = () => setRenderTick( ( t ) => t + 1 );
+		window.addEventListener( 'aime:chat-renderers-updated', onUpdate );
+		return () => window.removeEventListener( 'aime:chat-renderers-updated', onUpdate );
+	}, [] );
+
 	const actions = message.actions || message.metadata?.actions || [];
-	const products = Array.isArray( actions )
-		? actions.filter( ( a ) => a && a.type === 'product' && a.title )
+	const renderableActions = Array.isArray( actions )
+		? actions.filter( ( a ) => a && a.type && window.aimeChatWidget?.getRenderer?.( a.type ) )
 		: [];
+	const quickLinks = ! isVisitor && ! isSystem ? extractMessageLinks( content ) : [];
 
 	if ( isSystem ) {
 		return (
@@ -40,7 +43,7 @@ const MessageBubble = ( { message, readReceiptId } ) => {
 			</div>
 		);
 	}
-	// Read receipt: show double-check if visitor message ID ≤ readReceiptId.
+
 	const isRead = isVisitor && readReceiptId > 0 && Number( message.id ) <= readReceiptId;
 
 	return (
@@ -58,32 +61,57 @@ const MessageBubble = ( { message, readReceiptId } ) => {
 					/* eslint-disable-next-line react/no-danger */
 					dangerouslySetInnerHTML={ { __html: sanitizeHtml( renderMarkdown( content ) ) } }
 				/>
-				{ ! isVisitor && products.length > 0 && (
-					<div className="aime-chat-msg-products">
-						{ products.map( ( product ) => (
-							<ProductCard
-								key={ product.product_id }
-								product={ product }
-							/>
+				{ quickLinks.length > 0 && (
+					<div className="aime-chat-a2ui-links" role="group" aria-label="Quick links">
+						{ quickLinks.map( ( link ) => (
+							<a
+								key={ link.url }
+								href={ link.url }
+								target={ link.isMailto ? undefined : '_blank' }
+								rel={ link.isMailto ? undefined : 'noopener noreferrer nofollow' }
+								className="aime-chat-a2ui-link-btn"
+							>
+								<span className="aime-chat-a2ui-link-btn__label">{ link.label }</span>
+								<svg
+									className="aime-chat-a2ui-link-btn__icon"
+									xmlns="http://www.w3.org/2000/svg"
+									width="13"
+									height="13"
+									viewBox="0 0 24 24"
+									fill="none"
+									stroke="currentColor"
+									strokeWidth="2.2"
+									strokeLinecap="round"
+									strokeLinejoin="round"
+									aria-hidden="true"
+								>
+									<path d="M7 17L17 7" />
+									<path d="M7 7h10v10" />
+								</svg>
+							</a>
 						) ) }
+					</div>
+				) }
+				{ ! isVisitor && renderableActions.length > 0 && (
+					<div className="aime-chat-msg-actions">
+						{ renderableActions.map( ( action, idx ) => {
+							const Renderer = window.aimeChatWidget.getRenderer( action.type );
+							return Renderer ? <Renderer key={ action.surfaceId || idx } action={ action } message={ message } /> : null;
+						} ) }
 					</div>
 				) }
 				<div className="aime-chat-msg-meta">
 					{ created_at && (
-						<span className="aime-chat-msg-time">
-							{ formatTime( created_at ) }
-						</span>
+						<span className="aime-chat-msg-time">{ formatTime( created_at ) }</span>
 					) }
 					{ isVisitor && (
 						<span className={ `aime-chat-msg-status${ isRead ? ' aime-chat-msg-status--read' : '' }` }>
 							{ isRead ? (
-								/* Double checkmark — read */
 								<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
 									<path d="M18 7l-8 8-3-3" />
 									<path d="M22 7l-8 8" />
 								</svg>
 							) : (
-								/* Single checkmark — sent */
 								<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
 									<path d="M20 6L9 17l-5-5" />
 								</svg>

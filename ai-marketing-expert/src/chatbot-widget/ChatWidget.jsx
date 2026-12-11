@@ -29,6 +29,16 @@ function isDark( hex ) {
 
 const ChatWidget = ( { config } ) => {
 	const [ isOpen, setIsOpen ] = useState( false );
+	const [ overlays, setOverlays ] = useState( () => (
+		window.aimeChatWidget?.getLauncherOverlays?.() || []
+	) );
+
+	useEffect( () => {
+		const sync = () => setOverlays( window.aimeChatWidget?.getLauncherOverlays?.() || [] );
+		sync();
+		window.addEventListener( 'aime:chat-overlays-updated', sync );
+		return () => window.removeEventListener( 'aime:chat-overlays-updated', sync );
+	}, [] );
 	const chat = useChat( config );
 
 	// Resume an existing conversation on first mount so old messages show.
@@ -116,6 +126,9 @@ const ChatWidget = ( { config } ) => {
 					onClose={ toggle }
 				/>
 			) }
+			{ ! isOpen && overlays.map( ( OverlayComp, idx ) => (
+				<OverlayComp key={ idx } config={ config } isOpen={ isOpen } onOpen={ toggle } />
+			) ) }
 			<Bubble
 				isOpen={ isOpen }
 				onClick={ toggle }

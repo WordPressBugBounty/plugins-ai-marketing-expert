@@ -16,6 +16,8 @@ import {
 } from '@aime/wp-components';
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
+import ExtensionSlot from '../../../common/ExtensionSlot';
+import LivePreviewWidget from './LivePreviewWidget';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import { toast } from '../../../common/Toast';
@@ -119,6 +121,8 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 				offset_x: Number( tc.offset_x || 0 ),
 				primary_color: tc.primary_color || '#4f46e5',
 				bubble_icon: tc.bubble_icon || 'chat',
+				starter_prompts: Array.isArray( tc.starter_prompts ) ? tc.starter_prompts : [],
+				proactive_nudge: tc.proactive_nudge || null,
 				max_history_messages: kc.max_history_messages || 20,
 				response_tone: kc.response_tone || 'friendly',
 				response_length: kc.response_length || 'short',
@@ -137,6 +141,20 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 
 	const setField = ( key, value ) => {
 		setBot( ( prev ) => ( { ...prev, [ key ]: value } ) );
+	};
+
+	const starterPrompts = Array.isArray( bot?.starter_prompts ) ? bot.starter_prompts : [];
+	const updateStarterPrompt = ( idx, val ) => {
+		const next = [ ...starterPrompts ];
+		next[ idx ] = val;
+		setField( 'starter_prompts', next );
+	};
+	const addStarterPrompt = () => {
+		if ( starterPrompts.length >= 4 ) return;
+		setField( 'starter_prompts', [ ...starterPrompts, '' ] );
+	};
+	const removeStarterPrompt = ( idx ) => {
+		setField( 'starter_prompts', starterPrompts.filter( ( _, i ) => i !== idx ) );
 	};
 
 	const renderOffsetControl = ( { field, label, help, negativeLabel, positiveLabel } ) => {
@@ -274,6 +292,8 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 					offset_x: Math.max( -200, Math.min( 200, parseInt( bot.offset_x, 10 ) || 0 ) ),
 					primary_color: bot.primary_color || '#4f46e5',
 					bubble_icon: bot.bubble_icon || 'chat',
+					starter_prompts: Array.isArray( bot.starter_prompts ) ? bot.starter_prompts.map( ( s ) => String( s || '' ).trim() ).filter( Boolean ).slice( 0, 4 ) : [],
+					...( bot.proactive_nudge ? { proactive_nudge: bot.proactive_nudge } : {} ),
 				},
 				lead_capture_config: {
 					...getLeadConfig(),
@@ -341,8 +361,9 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 				</div>
 			</div>
 
-			<Card>
-				<TabPanel tabs={ TABS }>
+			<div className="aime-bot-editor-split">
+				<Card>
+					<TabPanel tabs={ TABS }>
 					{ ( tab ) => {
 						/* General tab */
 						if ( tab.name === 'general' ) {
@@ -374,6 +395,30 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 										onChange={ ( v ) => setField( 'welcome_message', v ) }
 										rows={ 3 }
 									/>
+									<div className="aime-starter-editor">
+										<div className="aime-starter-editor__head">
+											<div>
+												<label>{ __( 'Quick-Reply Starter Chips', 'ai-marketing-expert' ) }</label>
+												<p className="aime-form-help">{ __( 'Clickable suggestion buttons shown before the visitor types (up to 4).', 'ai-marketing-expert' ) }</p>
+											</div>
+											<Button variant="secondary" onClick={ addStarterPrompt } disabled={ starterPrompts.length >= 4 }>
+												{ __( '+ Add Chip', 'ai-marketing-expert' ) }
+											</Button>
+										</div>
+										{ starterPrompts.map( ( prompt, idx ) => (
+											<div key={ idx } className="aime-starter-editor__row">
+												<TextControl
+													value={ prompt }
+													onChange={ ( v ) => updateStarterPrompt( idx, v ) }
+													placeholder={ idx === 0 ? __( 'e.g. Track my order', 'ai-marketing-expert' ) : __( 'e.g. What are your pricing plans?', 'ai-marketing-expert' ) }
+													__nextHasNoMarginBottom
+												/>
+												<Button variant="link" isDestructive onClick={ () => removeStarterPrompt( idx ) }>
+													{ __( 'Remove', 'ai-marketing-expert' ) }
+												</Button>
+											</div>
+										) ) }
+									</div>
 									<TextareaControl
 										label={ __( 'System Prompt', 'ai-marketing-expert' ) }
 										help={ __( 'Instructions for the AI. Use {site_name}, {bot_name}, {page_url} as placeholders.', 'ai-marketing-expert' ) }
@@ -443,7 +488,7 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 											__nextHasNoMarginBottom
 										/>
 									</div>
-									<div className="aime-form-grid aime-form-grid-2">
+									<div style={ { display: 'flex', flexDirection: 'column', gap: 12 } }>
 										{ renderOffsetControl( {
 											field: 'offset_y',
 											label: __( 'Top / Bottom Offset', 'ai-marketing-expert' ),
@@ -482,6 +527,11 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 										value={ bot.bubble_icon || 'chat' }
 										onChange={ ( v ) => setField( 'bubble_icon', v ) }
 										__nextHasNoMarginBottom
+									/>
+									<ExtensionSlot
+										name="chatbot.editor.proactive_nudge"
+										themeConfig={ { proactive_nudge: bot.proactive_nudge } }
+										setThemeField={ ( k, v ) => setField( k, v ) }
 									/>
 								</div>
 							);
@@ -617,8 +667,10 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 							</div>
 						);
 					} }
-				</TabPanel>
-			</Card>
+					</TabPanel>
+				</Card>
+				<LivePreviewWidget bot={ bot } botId={ id } isNew={ isNew } />
+			</div>
 		</div>
 	);
 };

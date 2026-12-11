@@ -5,6 +5,7 @@
  */
 
 import { createRoot } from '@wordpress/element';
+import './sdk';
 import App from './App';
 import './styles/global.scss';
 

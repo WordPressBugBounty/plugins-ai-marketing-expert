@@ -118,13 +118,10 @@ class PublisherService {
 
 		$clean_content = GenerateController::clean_ai_body( (string) $article->content, (string) ( $article->title ?? '' ) );
 
-		// Contextual internal linking engine (if enabled in settings).
-		$cg_settings         = get_option( 'aime_content-generator_settings', array() );
-		$auto_internal_links = isset( $cg_settings['auto_internal_links'] ) ? (bool) $cg_settings['auto_internal_links'] : true;
-		if ( $auto_internal_links && class_exists( '\\WPSpace\\AiMarketingExpert\\Modules\\ContentGenerator\\Services\\InternalLinkService' ) ) {
-			$internal_linker = new InternalLinkService();
-			$clean_content   = $internal_linker->inject_internal_links( $clean_content, (int) ( $article->wp_post_id ?? 0 ), 3 );
-		}
+		/**
+		 * Allow add-ons (e.g. AI Marketing Expert Pro) to inject contextual internal links.
+		 */
+		$clean_content = (string) apply_filters( 'aime_content_pre_publish_html', $clean_content, $article );
 
 		if ( $clean_content && $clean_content !== $article->content ) {
 			$wpdb->update(
@@ -325,35 +322,25 @@ class PublisherService {
 
 		$initial_score = (int) ( $article->seo_score ?? 0 );
 
-		// Direct unconditional writes for major SEO plugins (Yoast, Rank Math, AIOSEO)
-		// and canonical AIME keys so they exist whether SEO plugins are currently active or installed later.
+		// Write canonical AIME SEO meta keys.
 		if ( '' !== $meta_title ) {
-			update_post_meta( $wp_post_id, '_yoast_wpseo_title', $meta_title );
-			update_post_meta( $wp_post_id, 'rank_math_title', $meta_title );
-			update_post_meta( $wp_post_id, '_aioseo_title', $meta_title );
 			update_post_meta( $wp_post_id, '_aime_seo_meta_title', $meta_title );
 		}
 		if ( '' !== $meta_desc ) {
-			update_post_meta( $wp_post_id, '_yoast_wpseo_metadesc', $meta_desc );
-			update_post_meta( $wp_post_id, 'rank_math_description', $meta_desc );
-			update_post_meta( $wp_post_id, '_aioseo_description', $meta_desc );
 			update_post_meta( $wp_post_id, '_aime_seo_meta_description', $meta_desc );
 		}
 		if ( '' !== $focus ) {
-			update_post_meta( $wp_post_id, '_yoast_wpseo_focuskw', $focus );
-			update_post_meta( $wp_post_id, 'rank_math_focus_keyword', $focus );
-			update_post_meta( $wp_post_id, '_aioseo_keywords', $focus );
 			update_post_meta( $wp_post_id, 'aime_seo_keyword', $focus );
 		}
 		if ( $initial_score > 0 ) {
-			update_post_meta( $wp_post_id, 'rank_math_seo_score', $initial_score );
 			update_post_meta( $wp_post_id, 'aime_seo_score', $initial_score );
 		}
 
-		// Also invoke multi-plugin sync for SEOPress, Slim SEO, TSF, and third-party hooks.
-		if ( class_exists( '\\WPSpace\\AiMarketingExpert\\Modules\\Seo\\Services\\SeoAdapterService' ) ) {
-			\WPSpace\AiMarketingExpert\Modules\Seo\Services\SeoAdapterService::sync( $wp_post_id, $focus, $meta_title, $meta_desc, $initial_score );
-		}
+		/**
+		 * Allow add-ons (e.g. AI Marketing Expert Pro) to sync metadata to third-party
+		 * SEO plugins (Yoast SEO, Rank Math, AIOSEO, SEOPress, Slim SEO, TSF).
+		 */
+		do_action( 'aime_content_sync_seo_plugins', $wp_post_id, $focus, $meta_title, $meta_desc, $initial_score );
 	}
 
 	/**

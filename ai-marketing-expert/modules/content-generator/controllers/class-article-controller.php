@@ -10,7 +10,6 @@ namespace WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers;
 // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\PublisherService;
-use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\WorkflowController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -259,7 +258,7 @@ class ArticleController {
 		}
 
 		$article_id = (int) $wpdb->insert_id;
-		WorkflowController::save_article_version( $article_id, 'Created' );
+		do_action( 'aime_content_save_article_version',  $article_id, 'Created'  );
 
 		// Log creation.
 		$wpdb->insert( "{$p}aime_content_history", array(
@@ -295,7 +294,7 @@ class ArticleController {
 			return new \WP_REST_Response( array( 'message' => __( 'Article not found.', 'ai-marketing-expert' ) ), 404 );
 		}
 
-		WorkflowController::save_article_version( $id, 'Before edit' );
+		do_action( 'aime_content_save_article_version',  $id, 'Before edit'  );
 
 		$data = array( 'updated_at' => $now );
 
@@ -562,5 +561,156 @@ class ArticleController {
 				$count
 			),
 		) );
+	}
+
+	/* ── LIST EXISTING WP POSTS FOR IMPORT ───────────── */
+
+	public function list_wp_posts( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$search    = sanitize_text_field( (string) ( $request->get_param( 'search' ) ?: '' ) );
+		$post_type = sanitize_key( (string) ( $request->get_param( 'post_type' ) ?: 'post' ) );
+		$per_page  = max( 1, min( 50, absint( $request->get_param( 'per_page' ) ?: 20 ) ) );
+
+		if ( ! post_type_exists( $post_type ) ) {
+			$post_type = 'post';
+		}
+
+		$args = array(
+			'post_type'      => $post_type,
+			'post_status'    => array( 'publish', 'draft', 'future', 'pending' ),
+			'posts_per_page' => $per_page,
+			'orderby'        => 'modified',
+			'order'          => 'DESC',
+			's'              => $search,
+		);
+
+		$posts = get_posts( $args );
+
+		// Find already-imported wp_post_ids so the UI can indicate them.
+		$articles_table = $wpdb->prefix . 'aime_content_articles';
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$imported_rows = $wpdb->get_results(
+			$wpdb->prepare( 'SELECT id, wp_post_id FROM %i WHERE wp_post_id IS NOT NULL AND wp_post_id > 0', $articles_table ),
+			ARRAY_A
+		);
+		$imported_map = array();
+		foreach ( (array) $imported_rows as $r ) {
+			$imported_map[ (int) $r['wp_post_id'] ] = (int) $r['id'];
+		}
+
+		$items = array();
+		foreach ( $posts as $post ) {
+			$plain = wp_strip_all_tags( (string) $post->post_content );
+			$decoded_title = html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES | ENT_HTML5, 'UTF-8' );
+			$items[] = array(
+				'id'                 => (int) $post->ID,
+				'title'              => '' !== trim( $decoded_title ) ? $decoded_title : __( '(No title)', 'ai-marketing-expert' ),
+				'post_type'          => $post->post_type,
+				'status'             => $post->post_status,
+				'date'               => mysql2date( 'Y-m-d', $post->post_modified ),
+				'word_count'         => str_word_count( $plain ),
+				'imported_article_id'=> $imported_map[ (int) $post->ID ] ?? 0,
+			);
+		}
+
+		return new \WP_REST_Response( array( 'items' => $items ) );
+	}
+
+	/* ── IMPORT EXISTING WP POST INTO CONTENT GENERATOR ─ */
+
+	public function import_wp_post( \WP_REST_Request $request ): \WP_REST_Response {
+		global $wpdb;
+		$wp_post_id = absint( $request->get_param( 'wp_post_id' ) );
+		$post       = get_post( $wp_post_id );
+
+		if ( ! $post || 'trash' === $post->post_status ) {
+			return new \WP_REST_Response( array( 'message' => __( 'WordPress post not found.', 'ai-marketing-expert' ) ), 404 );
+		}
+
+		$articles_table = $wpdb->prefix . 'aime_content_articles';
+
+		// If already imported, return the existing article ID directly.
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		$existing_id = (int) $wpdb->get_var(
+			$wpdb->prepare( 'SELECT id FROM %i WHERE wp_post_id = %d LIMIT 1', $articles_table, $wp_post_id )
+		);
+		if ( $existing_id > 0 ) {
+			return new \WP_REST_Response( array(
+				'id'      => $existing_id,
+				'reused'  => true,
+				'message' => __( 'Opened existing imported article.', 'ai-marketing-expert' ),
+			) );
+		}
+
+		$content    = (string) $post->post_content;
+		$word_count = str_word_count( wp_strip_all_tags( $content ) );
+		$title      = sanitize_text_field( html_entity_decode( (string) $post->post_title, ENT_QUOTES | ENT_HTML5, 'UTF-8' ) );
+		$meta_title = (string) ( get_post_meta( $wp_post_id, '_yoast_wpseo_title', true )
+			?: get_post_meta( $wp_post_id, 'rank_math_title', true )
+			?: $title );
+		$meta_desc  = (string) ( get_post_meta( $wp_post_id, '_yoast_wpseo_metadesc', true )
+			?: get_post_meta( $wp_post_id, 'rank_math_description', true )
+			?: $post->post_excerpt );
+		$focus_kw   = (string) ( get_post_meta( $wp_post_id, '_yoast_wpseo_focuskw', true )
+			?: get_post_meta( $wp_post_id, 'rank_math_focus_keyword', true )
+			?: '' );
+
+		$seo_score         = 0;
+		$readability_score = 0;
+		if ( class_exists( '\WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\SeoAnalyzerService' ) ) {
+			$analyzer = new \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\SeoAnalyzerService();
+			if ( method_exists( $analyzer, 'analyze' ) ) {
+				$analysis          = $analyzer->analyze( $title, $content, $meta_title, $meta_desc, $focus_kw ? array( $focus_kw ) : array() );
+				$seo_score         = (int) ( $analysis['seo_score'] ?? 0 );
+				$readability_score = (int) ( $analysis['readability_score'] ?? 0 );
+			}
+		}
+
+		$cat_ids    = wp_get_post_categories( $wp_post_id );
+		$tag_names  = wp_get_post_tags( $wp_post_id, array( 'fields' => 'names' ) );
+		$thumb_id   = (int) get_post_thumbnail_id( $wp_post_id );
+		$thumb_url  = $thumb_id ? (string) wp_get_attachment_url( $thumb_id ) : '';
+		$now        = current_time( 'mysql', true );
+		$art_status = 'publish' === $post->post_status ? 'published' : 'draft';
+
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+		$inserted = $wpdb->insert(
+			$articles_table,
+			array(
+				'title'              => $title,
+				'slug'               => sanitize_title( $post->post_name ?: $title ),
+				'content'            => $content,
+				'excerpt'            => sanitize_textarea_field( (string) $post->post_excerpt ),
+				'status'             => $art_status,
+				'wp_post_id'         => $wp_post_id,
+				'post_type'          => $post->post_type,
+				'topic'              => $title,
+				'keywords'           => wp_json_encode( $focus_kw ? array( $focus_kw ) : array() ),
+				'tone'               => 'professional',
+				'word_count_target'  => max( 500, $word_count ),
+				'actual_word_count'  => $word_count,
+				'language'           => 'en',
+				'seo_score'          => $seo_score,
+				'readability_score'  => $readability_score,
+				'meta_title'         => sanitize_text_field( $meta_title ),
+				'meta_description'   => sanitize_textarea_field( $meta_desc ),
+				'category_ids'       => wp_json_encode( is_array( $cat_ids ) ? array_map( 'intval', $cat_ids ) : array() ),
+				'tag_ids'            => wp_json_encode( is_array( $tag_names ) ? $tag_names : array() ),
+				'featured_image_id'  => $thumb_id ?: null,
+				'featured_image_url' => $thumb_url,
+				'published_at'       => 'published' === $art_status ? $post->post_date_gmt : null,
+				'created_at'         => $now,
+				'updated_at'         => $now,
+			)
+		);
+
+		if ( false === $inserted ) {
+			return new \WP_REST_Response( array( 'message' => __( 'Failed to import WordPress post.', 'ai-marketing-expert' ) ), 500 );
+		}
+
+		return new \WP_REST_Response( array(
+			'id'      => (int) $wpdb->insert_id,
+			'message' => __( 'WordPress post imported! You can now optimize and update it.', 'ai-marketing-expert' ),
+		), 201 );
 	}
 }

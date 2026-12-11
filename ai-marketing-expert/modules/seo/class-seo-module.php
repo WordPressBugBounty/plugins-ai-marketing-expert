@@ -48,68 +48,8 @@ class SeoModule extends Module {
 		// Dashboard stats hook.
 		add_filter( 'aime_seo_dashboard_stats', array( $this, 'get_stats' ) );
 
-		// Cron hook for daily rank checks.
-		add_action( 'aime_seo_rank_check', array( $this, 'process_rank_checks' ) );
-
-		// Schedule daily rank check cron if not already scheduled.
-		if ( ! wp_next_scheduled( 'aime_seo_rank_check' ) ) {
-			wp_schedule_event( time(), 'daily', 'aime_seo_rank_check' );
-		}
-
-		// Cron hook for automation tasks.
-		add_action( 'aime_seo_automation_process', array( $this, 'process_automations' ) );
-
-		if ( ! wp_next_scheduled( 'aime_seo_automation_process' ) ) {
-			wp_schedule_event( time(), 'hourly', 'aime_seo_automation_process' );
-		}
-
-		// save_post hook for auto-audit & auto-meta.
-		add_action( 'save_post', array( $this, 'handle_post_save' ), 99, 2 );
-
 		// Frontend fallback head tags when no SEO plugin handles output.
 		( new Services\SeoFrontendService() )->init();
-	}
-
-	/**
-	 * Process daily rank checks.
-	 */
-	public function process_rank_checks(): void {
-		$settings = get_option( 'aime_seo_settings', array() );
-		if ( empty( $settings['auto_rank_check'] ) ) {
-			return;
-		}
-
-		$service = new Services\RankTrackerService();
-		$service->process_daily_checks();
-	}
-
-	/**
-	 * Process scheduled automation tasks.
-	 */
-	public function process_automations(): void {
-		$service = new Services\AutomationService();
-		$service->process_scheduled_tasks();
-	}
-
-	/**
-	 * Handle post save — trigger auto-audit and auto-meta if enabled.
-	 */
-	public function handle_post_save( int $post_id, \WP_Post $post ): void {
-		if ( defined( 'DOING_AUTOSAVE' ) && DOING_AUTOSAVE ) {
-			return;
-		}
-		if ( wp_is_post_revision( $post_id ) ) {
-			return;
-		}
-		if ( $post->post_status !== 'publish' ) {
-			return;
-		}
-		if ( ! in_array( $post->post_type, array( 'post', 'page' ), true ) ) {
-			return;
-		}
-
-		$service = new Services\AutomationService();
-		$service->handle_post_publish( $post_id, $post );
 	}
 
 	/* ── REST routes ─────────────────────────────────────── */

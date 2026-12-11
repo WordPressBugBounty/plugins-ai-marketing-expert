@@ -21,9 +21,9 @@ import SocialDashboard from './SocialDashboard';
 import Accounts from './Accounts';
 import Posts from './Posts';
 import PostComposer from './PostComposer';
-import Calendar from './Calendar';
-import Repurpose from './Repurpose';
 import SocialSettings from './SocialSettings';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import SocialProPromo from './SocialProPromo';
 
 const SocialMediaPage = () => {
 	const parseHash = () => {
@@ -66,9 +66,9 @@ const SocialMediaPage = () => {
 			case 'edit-post':
 				return <PostComposer key={ `edit-${ viewParams.id }` } id={ viewParams.id } onBack={ () => navigate( 'posts' ) } onNavigate={ navigate } />;
 			case 'calendar':
-				return <Calendar onNavigate={ navigate } />;
+				return <ExtensionSlot name="social.page.calendar" fallback={ <SocialProPromo feature="calendar" /> } onNavigate={ navigate } />;
 			case 'repurpose':
-				return <Repurpose onNavigate={ navigate } />;
+				return <ExtensionSlot name="social.page.repurpose" fallback={ <SocialProPromo feature="repurpose" /> } onNavigate={ navigate } />;
 			case 'settings':
 				return <SocialSettings />;
 			default:

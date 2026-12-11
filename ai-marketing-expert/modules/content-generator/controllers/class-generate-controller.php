@@ -11,7 +11,6 @@ namespace WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers;
 
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\ContentGeneratorService;
 use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\SeoAnalyzerService;
-use WPSpace\AiMarketingExpert\Modules\ContentGenerator\Controllers\WorkflowController;
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
@@ -59,7 +58,7 @@ class GenerateController {
 			) );
 		}
 
-		$brand_voice_prompt = WorkflowController::get_brand_voice_prompt( $brand_voice_id );
+		$brand_voice_prompt = (string) apply_filters( 'aime_content_brand_voice_prompt', '', $brand_voice_id );
 		if ( $brand_voice_prompt ) {
 			if ( ! $preset ) {
 				$preset = (object) array( 'prompt_template' => '', 'system_instructions' => '' );
@@ -171,7 +170,7 @@ class GenerateController {
 		}
 
 		$article_id = (int) $wpdb->insert_id;
-		WorkflowController::save_article_version( $article_id, 'Generated' );
+		do_action( 'aime_content_save_article_version',  $article_id, 'Generated'  );
 
 		// Auto-generate meta title + description (if enabled in automation settings).
 		if ( $auto_meta ) {
@@ -327,7 +326,7 @@ class GenerateController {
 		$article_id  = absint( $request->get_param( 'article_id' ) );
 
 		if ( $article_id > 0 ) {
-			WorkflowController::save_article_version( $article_id, __( 'Before Humanize', 'ai-marketing-expert' ) );
+			do_action( 'aime_content_save_article_version',  $article_id, __( 'Before Humanize', 'ai-marketing-expert' )  );
 		}
 
 		$result = $this->generator->improve_content( $content, $instruction, $tone );
@@ -573,6 +572,55 @@ class GenerateController {
 		return new \WP_REST_Response( array(
 			'attachment_id' => $result['attachment_id'],
 			'url'           => $result['url'],
+		) );
+	}
+
+	/* ── INLINE REWRITE selection ────────────────────── */
+
+	public function rewrite_selection( \WP_REST_Request $request ): \WP_REST_Response {
+		$raw_text = trim( (string) $request->get_param( 'text' ) );
+		if ( '' === $raw_text ) {
+			return new \WP_REST_Response( array( 'message' => __( 'Please select some text to rewrite.', 'ai-marketing-expert' ) ), 400 );
+		}
+
+		$action   = sanitize_key( (string) ( $request->get_param( 'action' ) ?: 'clarity' ) );
+		$tone     = sanitize_text_field( (string) ( $request->get_param( 'tone' ) ?: 'professional' ) );
+		$language = sanitize_text_field( (string) ( $request->get_param( 'language' ) ?: 'en' ) );
+
+		$instructions = array(
+			'expand'  => 'Expand this passage with richer detail, clearer explanation, and practical depth while keeping the same voice and intent. Increase length by roughly 50-80%.',
+			'shorten' => 'Make this passage significantly more concise and punchy (roughly 40-50% shorter) without losing the core meaning.',
+			'clarity' => 'Rewrite this passage so it reads naturally, clearly, and effortlessly. Fix awkward phrasing and tighten sentence flow.',
+			'example' => 'Enhance this passage by weaving in one concrete, realistic real-world example or quick takeaway that illustrates the point.',
+			'tone'    => "Rewrite this passage to match a {$tone} tone seamlessly while preserving every factual point.",
+		);
+
+		$instruction = $instructions[ $action ] ?? $instructions['clarity'];
+
+		$prompt = "You are a skilled blog editor. Rewrite ONLY the provided text fragment according to the instruction below.\n\n"
+			. "Instruction: {$instruction}\n"
+			. "Target tone: {$tone}\n"
+			. "Language: {$language}\n\n"
+			. "Text to rewrite:\n{$raw_text}\n\n"
+			. "RULES:\n"
+			. "- Return ONLY the rewritten text (clean HTML if the input contains HTML tags, otherwise clean plain prose/paragraphs).\n"
+			. "- Do NOT include preamble, quotes, explanations, or markdown code fences.";
+
+		$result = \WPSpace\AiMarketingExpert\AiProvider::generate( $prompt, 'text', 1800 );
+
+		if ( empty( $result['success'] ) ) {
+			return new \WP_REST_Response(
+				array( 'message' => $result['content'] ?? __( 'AI rewrite failed. Check your AI provider settings.', 'ai-marketing-expert' ) ),
+				500
+			);
+		}
+
+		$rewritten = trim( aime_strip_thinking_from_html( (string) ( $result['content'] ?? '' ) ) );
+		$rewritten = preg_replace( '/^```(?:html)?\s*|\s*```$/i', '', $rewritten );
+
+		return new \WP_REST_Response( array(
+			'rewritten' => wp_kses_post( trim( $rewritten ) ),
+			'action'    => $action,
 		) );
 	}
 }

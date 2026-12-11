@@ -12,7 +12,6 @@ namespace WPSpace\AiMarketingExpert\Modules\SocialMedia;
 
 use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\AccountController;
 use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\PostController;
-use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\ScheduleController;
 use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\AnalyticsController;
 use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\SettingsController;
 use WPSpace\AiMarketingExpert\Modules\SocialMedia\Controllers\AiController;
@@ -32,10 +31,10 @@ class SocialRestController {
 	public function register_routes(): void {
 		$this->register_account_routes();
 		$this->register_post_routes();
-		$this->register_schedule_routes();
 		$this->register_ai_routes();
 		$this->register_analytics_routes();
 		$this->register_settings_routes();
+		do_action( 'aime_social_register_routes', $this->ns, $this );
 	}
 
 	public function admin_permission(): bool|\WP_Error {
@@ -200,40 +199,6 @@ class SocialRestController {
 
 	/* ══ SCHEDULE ══ */
 
-	private function register_schedule_routes(): void {
-		$c = new ScheduleController();
-
-		register_rest_route( $this->ns, '/social/schedule', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'index' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'start' => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-				'end'   => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
-
-		register_rest_route( $this->ns, '/social/schedule', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'store' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'account_id'   => array( 'type' => 'integer', 'required' => true, 'sanitize_callback' => 'absint' ),
-				'content'      => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'scheduled_at' => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
-
-		register_rest_route( $this->ns, '/social/schedule/(?P<id>\d+)', array(
-			'methods'             => 'PUT',
-			'callback'            => array( $c, 'reschedule' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'scheduled_at' => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
-	}
-
 	/* ══ AI GENERATION ══ */
 
 	private function register_ai_routes(): void {
@@ -263,38 +228,11 @@ class SocialRestController {
 			),
 		) );
 
-		register_rest_route( $this->ns, '/social/ai/repurpose', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'repurpose' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'article_id'  => array( 'type' => 'integer', 'required' => false, 'sanitize_callback' => 'absint' ),
-				'wp_post_id'  => array( 'type' => 'integer', 'required' => false, 'sanitize_callback' => 'absint' ),
-				'platform'    => array( 'type' => 'string', 'default' => 'facebook', 'sanitize_callback' => 'sanitize_text_field' ),
-				'format'      => array( 'type' => 'string', 'default' => 'summary', 'enum' => array( 'summary', 'thread', 'quotes' ), 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
 
-		register_rest_route( $this->ns, '/social/ai/image-caption', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'image_caption' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'image_url' => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'esc_url_raw' ),
-				'platform'  => array( 'type' => 'string', 'default' => 'facebook', 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
 
-		register_rest_route( $this->ns, '/social/ai/generate-image', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'generate_image' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'prompt'   => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'content'  => array( 'type' => 'string', 'default' => '', 'sanitize_callback' => 'sanitize_textarea_field' ),
-				'platform' => array( 'type' => 'string', 'default' => 'facebook', 'sanitize_callback' => 'sanitize_text_field' ),
-			),
-		) );
+
+
+
 	}
 
 	/* ══ ANALYTICS ══ */

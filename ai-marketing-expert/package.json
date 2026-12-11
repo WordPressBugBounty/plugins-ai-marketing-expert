@@ -1,6 +1,6 @@
 {
 	"name": "ai-marketing-expert",
-	"version": "1.2.12",
+	"version": "1.3.0",
 	"description": "AI Marketing Expert - All-in-one AI-powered marketing toolkit for WordPress",
 	"author": "Noor Alam",
 	"license": "GPL-2.0-or-later",
@@ -27,16 +27,16 @@
 		"plugin-zip": "wp-scripts plugin-zip"
 	},
 	"devDependencies": {
-		"@wordpress/scripts": "^30.0.0"
+		"@wordpress/scripts": "^37.3.0"
 	},
 	"dependencies": {
 		"@wordpress/api-fetch": "^7.0.0",
 		"@wordpress/components": "^28.0.0",
+		"@wordpress/date": "^5.0.0",
 		"@wordpress/element": "^6.0.0",
 		"@wordpress/i18n": "^5.0.0",
 		"@wordpress/icons": "^10.0.0",
-		"@xyflow/react": "^12.10.1",
-		"dompurify": "^3.4.12",
+		"dompurify": "^3.5.1",
 		"react-router-dom": "^6.20.0",
 		"recharts": "^2.15.4"
 	}

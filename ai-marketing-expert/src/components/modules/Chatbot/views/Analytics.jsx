@@ -1,424 +1,364 @@
 /**
- * Chatbot Analytics - main landing page with KPIs, SVG charts, bots overview, and recent conversations.
- * Uses the same chart style as the SEO Analyzer module.
+ * Chatbot Analytics — modern Recharts + ArcGauge dashboard for AI Chatbot.
  */
 
 import { useState, useEffect, useCallback } from '@wordpress/element';
 import { __, sprintf } from '@wordpress/i18n';
 import { Button, SelectControl } from '@aime/wp-components';
+import {
+	ResponsiveContainer,
+	AreaChart, Area,
+	BarChart, Bar,
+	XAxis, YAxis, Tooltip, CartesianGrid,
+} from 'recharts';
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
+import ArcGauge from '../../../common/ArcGauge';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
-import { DonutChart, HBarChart, StackedBar } from '../../Seo/views/SeoCharts';
+import EmptyState from '../../../common/EmptyState';
 
-const DAILY_PAGE_SIZE = 10;
+const RANGES = [ 7, 14, 30, 90 ];
+const ROOM_COLOR = '#7C3AED';
+const MSG_COLOR  = '#4338CA';
+const GRID_COLOR = '#ece9f7';
+const TICK_COLOR = '#5b5670';
 
-/* Inline SVG area chart */
-const AreaChart = ( { data, dataKey, color = '#1565c0', height = 180 } ) => {
-	if ( ! data.length ) return null;
-	const values = data.map( ( d ) => d[ dataKey ] || 0 );
-	const max = Math.max( ...values, 1 );
-	const W = 600;
-	const H = height;
-	const padTop = 20;
-	const padBottom = 30;
-	const padLeft = 40;
-	const padRight = 10;
-	const plotW = W - padLeft - padRight;
-	const plotH = H - padTop - padBottom;
-	const step = data.length > 1 ? plotW / ( data.length - 1 ) : plotW;
-
-	const points = values.map( ( v, i ) => {
-		const x = padLeft + ( data.length > 1 ? i * step : plotW / 2 );
-		const y = padTop + plotH - ( v / max ) * plotH;
-		return { x, y, v };
-	} );
-
-	const linePath = points.map( ( p, i ) => `${ i === 0 ? 'M' : 'L' } ${ p.x } ${ p.y }` ).join( ' ' );
-	const areaPath = `${ linePath } L ${ points[ points.length - 1 ].x } ${ padTop + plotH } L ${ points[ 0 ].x } ${ padTop + plotH } Z`;
-
-	// Y-axis gridlines (5 lines)
-	const gridLines = [ 0, 0.25, 0.5, 0.75, 1 ].map( ( pct ) => {
-		const y = padTop + plotH - pct * plotH;
-		const val = Math.round( pct * max );
-		return { y, val };
-	} );
-
-	// X-axis labels - pick up to 7 evenly spaced
-	const maxLabels = Math.min( 7, data.length );
-	const labelStep = data.length > 1 ? Math.ceil( data.length / maxLabels ) : 1;
-	const xLabels = data.filter( ( _, i ) => i % labelStep === 0 || i === data.length - 1 );
-
-	return (
-		<svg
-			viewBox={ `0 0 ${ W } ${ H }` }
-			width="100%"
-			height={ H }
-			style={ { display: 'block', overflow: 'visible' } }
-			className="aime-chart-area"
-		>
-			{ /* Grid lines */ }
-			{ gridLines.map( ( g, i ) => (
-				<g key={ i }>
-					<line x1={ padLeft } y1={ g.y } x2={ W - padRight } y2={ g.y } stroke="#e8e8e8" strokeWidth="1" />
-					<text x={ padLeft - 6 } y={ g.y + 4 } textAnchor="end" fontSize="10" fill="#999">{ g.val }</text>
-				</g>
-			) ) }
-			{ /* Gradient fill */ }
-			<defs>
-				<linearGradient id={ `area-grad-${ dataKey }` } x1="0" y1="0" x2="0" y2="1">
-					<stop offset="0%" stopColor={ color } stopOpacity="0.25" />
-					<stop offset="100%" stopColor={ color } stopOpacity="0.02" />
-				</linearGradient>
-			</defs>
-			<path d={ areaPath } fill={ `url(#area-grad-${ dataKey })` } />
-			<path d={ linePath } fill="none" stroke={ color } strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-			{ /* Data dots */ }
-			{ points.map( ( p, i ) => (
-				<g key={ i }>
-					<circle cx={ p.x } cy={ p.y } r="4" fill="#fff" stroke={ color } strokeWidth="2" />
-					<title>{ `${ data[ i ].date }: ${ p.v }` }</title>
-				</g>
-			) ) }
-			{ /* X-axis labels */ }
-			{ xLabels.map( ( d, i ) => {
-				const idx = data.indexOf( d );
-				const x = padLeft + ( data.length > 1 ? idx * step : plotW / 2 );
-				return (
-					<text key={ i } x={ x } y={ H - 6 } textAnchor="middle" fontSize="10" fill="#999">
-						{ d.date?.slice( 5 ) }
-					</text>
-				);
-			} ) }
-		</svg>
-	);
-};
-
-const CONVERSATION_STATUS_COLORS = {
-	active: '#4caf50',
-	closed: '#9e9e9e',
-	human_takeover: '#ff9800',
-};
-
-const CONVERSATION_STATUS_LABELS = {
-	active: 'Active',
-	closed: 'Closed',
-	human_takeover: 'Human Takeover',
-};
-
-const Analytics = ( { onNavigate } ) => {
+const ChatbotAnalytics = ( { onNavigate } ) => {
 	const { get, loading, error, clearError } = useApi();
 	const [ stats, setStats ] = useState( null );
 	const [ trends, setTrends ] = useState( [] );
-	const [ days, setDays ] = useState( '30' );
-	const [ botFilter, setBotFilter ] = useState( '' );
 	const [ bots, setBots ] = useState( [] );
+	const [ recentConvs, setRecentConvs ] = useState( [] );
+	const [ days, setDays ] = useState( 30 );
+	const [ selectedBot, setSelectedBot ] = useState( '' );
 	const [ dailyPage, setDailyPage ] = useState( 1 );
-
-	useEffect( () => {
-		const loadBots = async () => {
-			try {
-				const res = await get( '/chatbot/bots' );
-				const arr = Array.isArray( res ) ? res : res.items || [];
-				setBots( arr.map( ( b ) => ( { label: b.name, value: String( b.id ) } ) ) );
-			} catch ( e ) {
-				// silent
-			}
-		};
-		loadBots();
-	}, [ get ] );
+	const DAILY_PER_PAGE = 10;
 
 	const fetchData = useCallback( async () => {
 		try {
-			const params = {};
-			if ( botFilter ) params.bot_id = botFilter;
-
-			const [ overview, trendData ] = await Promise.all( [
-				get( '/chatbot/analytics/overview', { ...params, days: parseInt( days ) } ),
-				get( '/chatbot/analytics/conversations', { ...params, days: parseInt( days ) } ),
+			const analyticsParams = { days, ...( selectedBot ? { bot_id: selectedBot } : {} ) };
+			const [ s, t, b, c ] = await Promise.all( [
+				get( '/chatbot/analytics/overview', analyticsParams ),
+				get( '/chatbot/analytics/conversations', analyticsParams ),
+				get( '/chatbot/bots' ),
+				get( '/chatbot/conversations', { per_page: 8 } ),
 			] );
-			setStats( overview );
-			setTrends( Array.isArray( trendData ) ? trendData : [] );
+			setStats( s );
+			setTrends( Array.isArray( t ) ? t : [] );
+			setBots( Array.isArray( b ) ? b : ( b.items || [] ) );
+			setRecentConvs( c.items || [] );
 		} catch ( e ) {
-			// silent
+			// handled by useApi
 		}
-	}, [ get, botFilter, days ] );
+	}, [ get, days, selectedBot ] );
 
 	useEffect( () => {
 		fetchData();
+		setDailyPage( 1 );
 	}, [ fetchData ] );
 
 	if ( loading && ! stats ) {
-		return <Loader variant="dashboard" text={ __( 'Loading analytics...', 'ai-marketing-expert' ) } />;
+		return <Loader variant="dashboard" text={ __( 'Loading analytics…', 'ai-marketing-expert' ) } />;
 	}
 
-	const kpis = [
-		{ label: __( 'Total Conversations', 'ai-marketing-expert' ), value: stats?.total_conversations || 0, icon: '\uD83D\uDCAC' },
-		{ label: __( 'Total Messages', 'ai-marketing-expert' ), value: stats?.total_messages || 0, icon: '\u2709\uFE0F' },
-		{ label: __( 'Unique Visitors', 'ai-marketing-expert' ), value: stats?.unique_visitors || 0, icon: '\uD83D\uDC65' },
-		{ label: __( 'Active Now', 'ai-marketing-expert' ), value: stats?.active_conversations || 0, icon: '\uD83D\uDFE2' },
-		{ label: __( 'Leads Captured', 'ai-marketing-expert' ), value: stats?.leads_captured || 0, icon: '\uD83C\uDFAF' },
-		{ label: __( 'Human Takeovers', 'ai-marketing-expert' ), value: stats?.human_takeovers || 0, icon: '\uD83D\uDE4B' },
-	];
+	const totalConvs   = Number( stats?.total_conversations || 0 );
+	const totalMsgs    = Number( stats?.total_messages || 0 );
+	const uniqueVis    = Number( stats?.unique_visitors || 0 );
+	const activeNow    = Number( stats?.active_conversations || 0 );
+	const leadsCap     = Number( stats?.leads_captured || 0 );
+	const takeovers    = Number( stats?.human_takeovers || 0 );
+	const closedConvs  = Number( stats?.closed_conversations || 0 );
+
+	const leadCaptureRate = totalConvs > 0 ? Math.min( 100, Math.round( ( leadsCap / totalConvs ) * 100 ) ) : 0;
+	const aiResolutionRate = totalConvs > 0
+		? Math.max( 0, Math.min( 100, Math.round( ( ( totalConvs - takeovers ) / totalConvs ) * 100 ) ) )
+		: 0;
+	const avgMsgsPerChat = totalConvs > 0 ? ( totalMsgs / totalConvs ).toFixed( 1 ) : '0';
 
 	const botOptions = [
-		{ label: __( 'All Bots', 'ai-marketing-expert' ), value: '' },
-		...bots,
+		{ label: __( 'All Chatbots', 'ai-marketing-expert' ), value: '' },
+		...bots.map( ( b ) => ( { label: b.name, value: String( b.id ) } ) ),
 	];
 
-	const dayOptions = [
-		{ label: '7 days', value: '7' },
-		{ label: '14 days', value: '14' },
-		{ label: '30 days', value: '30' },
-		{ label: '90 days', value: '90' },
-	];
-
-	// Conversation status donut data
-	const statusDonut = [
-		{ label: __( 'Active', 'ai-marketing-expert' ), value: stats?.active_status_conversations || 0, color: '#4caf50' },
-		{ label: __( 'Closed', 'ai-marketing-expert' ), value: stats?.closed_conversations || 0, color: '#9e9e9e' },
-		{ label: __( 'Human Takeover', 'ai-marketing-expert' ), value: stats?.human_takeover_active || 0, color: '#ff9800' },
-	].filter( ( d ) => d.value > 0 );
-
-	// Engagement stacked bar
-	const engagementSegments = [
-		{ label: __( 'Conversations', 'ai-marketing-expert' ), value: stats?.total_conversations || 0, color: '#1565c0' },
-		{ label: __( 'Messages', 'ai-marketing-expert' ), value: stats?.total_messages || 0, color: '#7C3AED' },
-		{ label: __( 'Leads', 'ai-marketing-expert' ), value: stats?.leads_captured || 0, color: '#ff9800' },
-	];
-
-	// Bot performance bar chart data
-	const botBarData = ( stats?.bots || [] ).map( ( bot ) => ( {
-		label: bot.name,
-		value: bot.conversation_count || bot.conversations || 0,
-		color: bot.status === 'active' ? '#1565c0' : '#9e9e9e',
+	const chartTrends = trends.map( ( row ) => ( {
+		...row,
+		label: row.date ? row.date.slice( 5 ) : '',
+		conversations: Number( row.total_conversations || 0 ),
+		messages: Number( row.total_messages || 0 ),
+		leads: Number( row.leads_captured || 0 ),
 	} ) );
+
+	const botChartData = bots.slice( 0, 6 ).map( ( b ) => ( {
+		name: b.name.length > 18 ? `${ b.name.slice( 0, 17 ) }…` : b.name,
+		conversations: Number( b.conversation_count || 0 ),
+	} ) );
+
+	const reversedTrends = [ ...trends ].reverse();
+	const totalDailyPages = Math.max( 1, Math.ceil( reversedTrends.length / DAILY_PER_PAGE ) );
+	const pagedTrends = reversedTrends.slice(
+		( dailyPage - 1 ) * DAILY_PER_PAGE,
+		dailyPage * DAILY_PER_PAGE
+	);
 
 	return (
 		<div className="aime-chatbot-analytics">
 			{ error && <Notice type="error" message={ error } dismissible onDismiss={ clearError } /> }
 
+			{ /* Header */ }
 			<div className="aime-page-header">
 				<h2>{ __( 'AI Chatbot', 'ai-marketing-expert' ) }</h2>
-				<div className="aime-page-header-actions" style={ { display: 'flex', gap: 8 } }>
+				<div className="aime-page-header-actions" style={ { display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 10 } }>
+					<div style={ { minWidth: 165 } }>
+						<SelectControl
+							value={ selectedBot }
+							options={ botOptions }
+							onChange={ setSelectedBot }
+							__nextHasNoMarginBottom
+						/>
+					</div>
+					<div className="aime-range-toggle" role="group" aria-label={ __( 'Analytics date range', 'ai-marketing-expert' ) }>
+						{ RANGES.map( ( d ) => (
+							<button
+								key={ d }
+								type="button"
+								className={ `aime-range-toggle__btn${ days === d ? ' is-active' : '' }` }
+								aria-pressed={ days === d }
+								onClick={ () => setDays( d ) }
+							>
+								{ sprintf(
+									/* translators: %d: number of days. */
+									__( '%dd', 'ai-marketing-expert' ),
+									d
+								) }
+							</button>
+						) ) }
+					</div>
 					<Button variant="primary" onClick={ () => onNavigate( 'new-bot' ) }>
 						{ __( '+ New Chatbot', 'ai-marketing-expert' ) }
 					</Button>
-					{ bots.length > 1 && (
-						<SelectControl
-							value={ botFilter }
-							options={ botOptions }
-							onChange={ setBotFilter }
-							__nextHasNoMarginBottom
-						/>
-					) }
-					<SelectControl
-						value={ days }
-						options={ dayOptions }
-						onChange={ setDays }
-						__nextHasNoMarginBottom
-					/>
 				</div>
 			</div>
 
-			{ /* KPI cards */ }
-			<div className="aime-kpi-grid aime-kpi-grid-3">
-				{ kpis.map( ( k ) => (
-					<div key={ k.label } className="aime-kpi-card">
-						<span className="aime-kpi-value">{ k.value }</span>
-						<span className="aime-kpi-label">{ k.label }</span>
-					</div>
-				) ) }
-			</div>
-
-			{ /* SVG area charts - conversations and messages over time */ }
-			<div className="aime-charts-grid">
-				{ trends.length > 0 && (
-					<Card title={ __( 'Conversations Over Time', 'ai-marketing-expert' ) }>
-						<AreaChart data={ trends } dataKey="total_conversations" color="#1565c0" />
-					</Card>
-				) }
-
-				{ trends.length > 0 && (
-					<Card title={ __( 'Messages Over Time', 'ai-marketing-expert' ) }>
-						<AreaChart data={ trends } dataKey="total_messages" color="#7C3AED" />
-					</Card>
-				) }
-			</div>
-
-			{ /* Donut + Engagement + Bot Performance row */ }
-			<div className="aime-charts-grid aime-charts-grid-3">
-				{ statusDonut.length > 0 && (
-					<Card title={ __( 'Conversation Status', 'ai-marketing-expert' ) }>
-						<DonutChart data={ statusDonut } size={ 150 } thickness={ 24 } />
-					</Card>
-				) }
-
-				<Card title={ __( 'Engagement Breakdown', 'ai-marketing-expert' ) }>
-					<StackedBar segments={ engagementSegments } height={ 22 } />
-					<div style={ { marginTop: 16 } }>
-						<HBarChart data={ [
-							{ label: __( 'Avg Messages/Conv', 'ai-marketing-expert' ), value: stats?.total_conversations ? Math.round( ( stats.total_messages || 0 ) / stats.total_conversations * 10 ) / 10 : 0, color: '#7C3AED' },
-							{ label: __( 'Lead Rate', 'ai-marketing-expert' ), value: stats?.total_conversations ? Math.round( ( stats.leads_captured || 0 ) / stats.total_conversations * 100 ) : 0, color: '#ff9800' },
-						] } barHeight={ 20 } />
+			{ /* Top Band: 3 Modern Gauges matching Content/Social/Email */ }
+			<div className="aime-overview-band">
+				<Card className="aime-band-card aime-band-card--lead">
+					<span className="aime-band-card__label" style={ { color: ROOM_COLOR } }>{ __( 'Lead Capture', 'ai-marketing-expert' ) }</span>
+					<ArcGauge value={ leadCaptureRate } color={ ROOM_COLOR } size={ 172 } stroke={ 12 }>
+						<span className="aime-arc__value-text">{ `${ leadCaptureRate }%` }</span>
+						<span className="aime-arc__caption">{ __( 'Capture rate', 'ai-marketing-expert' ) }</span>
+					</ArcGauge>
+					<div className="aime-band-chips">
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Conversations', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ totalConvs.toLocaleString() }</span>
+						</div>
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Leads Captured', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ leadsCap.toLocaleString() }</span>
+						</div>
 					</div>
 				</Card>
 
-				{ botBarData.length > 0 && (
-					<Card title={ __( 'Bot Performance', 'ai-marketing-expert' ) }>
-						<HBarChart data={ botBarData } barHeight={ 22 } />
-					</Card>
-				) }
+				<Card className="aime-band-card">
+					<span className="aime-band-card__label">{ __( 'AI Resolution', 'ai-marketing-expert' ) }</span>
+					<ArcGauge value={ aiResolutionRate } color="#059669">
+						<span className="aime-arc__value-text">{ `${ aiResolutionRate }%` }</span>
+						<span className="aime-arc__caption">{ __( 'Handled by AI', 'ai-marketing-expert' ) }</span>
+					</ArcGauge>
+					<div className="aime-band-chips">
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Human Takeovers', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ takeovers.toLocaleString() }</span>
+						</div>
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Closed Chats', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ closedConvs.toLocaleString() }</span>
+						</div>
+					</div>
+				</Card>
+
+				<Card className="aime-band-card">
+					<span className="aime-band-card__label">{ __( 'Engagement', 'ai-marketing-expert' ) }</span>
+					<div className="aime-chatbot-stat-hero">
+						<span className="aime-chatbot-stat-hero__val">{ totalMsgs.toLocaleString() }</span>
+						<span className="aime-chatbot-stat-hero__lbl">
+							{ sprintf(
+								/* translators: %s: average messages per conversation. */
+								__( 'Messages (%s avg / chat)', 'ai-marketing-expert' ),
+								avgMsgsPerChat
+							) }
+						</span>
+					</div>
+					<div className="aime-band-chips">
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Unique Visitors', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ uniqueVis.toLocaleString() }</span>
+						</div>
+						<div className="aime-band-chip">
+							<span className="aime-band-chip__label">{ __( 'Active Now', 'ai-marketing-expert' ) }</span>
+							<span className="aime-band-chip__value">{ activeNow.toLocaleString() }</span>
+						</div>
+					</div>
+				</Card>
 			</div>
 
-			{ /* Bot status breakdown */ }
-			{ stats?.bots?.length > 0 && (
+			{ /* Charts Row */ }
+			<div className="aime-form-grid aime-form-grid-2" style={ { marginBottom: 20 } }>
+				<Card title={ __( 'Conversations & Messages Over Time', 'ai-marketing-expert' ) }>
+					{ chartTrends.length > 0 ? (
+						<ResponsiveContainer width="100%" height={ 240 }>
+							<AreaChart data={ chartTrends } margin={ { top: 10, right: 8, left: -16, bottom: 0 } }>
+								<defs>
+									<linearGradient id="aime-chat-conv-grad" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0%" stopColor={ ROOM_COLOR } stopOpacity={ 0.35 } />
+										<stop offset="100%" stopColor={ ROOM_COLOR } stopOpacity={ 0.02 } />
+									</linearGradient>
+									<linearGradient id="aime-chat-msg-grad" x1="0" y1="0" x2="0" y2="1">
+										<stop offset="0%" stopColor={ MSG_COLOR } stopOpacity={ 0.25 } />
+										<stop offset="100%" stopColor={ MSG_COLOR } stopOpacity={ 0.02 } />
+									</linearGradient>
+								</defs>
+								<CartesianGrid vertical={ false } stroke={ GRID_COLOR } strokeDasharray="3 3" />
+								<XAxis dataKey="label" tickLine={ false } axisLine={ false } tick={ { fontSize: 11, fill: TICK_COLOR } } minTickGap={ 20 } />
+								<YAxis allowDecimals={ false } tickLine={ false } axisLine={ false } tick={ { fontSize: 11, fill: TICK_COLOR } } width={ 38 } />
+								<Tooltip />
+								<Area type="monotone" dataKey="messages" name={ __( 'Messages', 'ai-marketing-expert' ) } stroke={ MSG_COLOR } strokeWidth={ 1.75 } fill="url(#aime-chat-msg-grad)" />
+								<Area type="monotone" dataKey="conversations" name={ __( 'Conversations', 'ai-marketing-expert' ) } stroke={ ROOM_COLOR } strokeWidth={ 2 } fill="url(#aime-chat-conv-grad)" />
+							</AreaChart>
+						</ResponsiveContainer>
+					) : (
+						<EmptyState
+							title={ __( 'No chat activity in this range.', 'ai-marketing-expert' ) }
+							description={ __( 'Once visitors chat with your bot, daily conversations and messages chart here.', 'ai-marketing-expert' ) }
+						/>
+					) }
+				</Card>
+
 				<Card
-					title={ __( 'Chatbots', 'ai-marketing-expert' ) }
+					title={ __( 'Bot Performance', 'ai-marketing-expert' ) }
 					actions={
 						<Button variant="link" onClick={ () => onNavigate( 'bots' ) }>
-							{ __( 'Manage', 'ai-marketing-expert' ) }
+							{ __( 'Manage Bots →', 'ai-marketing-expert' ) }
 						</Button>
 					}
 				>
-					<div className="aime-bot-cards">
-						{ stats.bots.map( ( bot ) => (
-							<div key={ bot.id } className="aime-bot-card">
-								<div className="aime-bot-card__header">
-									<span
-										className="aime-status-dot"
-										style={ { background: bot.status === 'active' ? '#4caf50' : '#9e9e9e' } }
-									/>
-									<span className="aime-bot-card__name">{ bot.name }</span>
-									<span
-										className={ `aime-status-badge aime-status-badge--${ bot.status === 'active' ? 'active' : 'inactive' }` }
-									>
-										{ bot.status === 'active' ? __( 'Active', 'ai-marketing-expert' ) : __( 'Inactive', 'ai-marketing-expert' ) }
-									</span>
-								</div>
-								<div className="aime-bot-card__meta">
-									{ bot.conversation_count > 0 && (
-										<span>{ bot.conversation_count } { __( 'conversations', 'ai-marketing-expert' ) }</span>
-									) }
-								</div>
-								<div className="aime-bot-card__actions">
-									<Button
-										variant="link"
-										onClick={ () => onNavigate( 'edit-bot', { id: bot.id } ) }
-									>
-										{ __( 'Edit', 'ai-marketing-expert' ) }
-									</Button>
-
-								</div>
-							</div>
-						) ) }
-					</div>
+					{ botChartData.length > 0 ? (
+						<ResponsiveContainer width="100%" height={ 240 }>
+							<BarChart data={ botChartData } margin={ { top: 10, right: 10, left: -16, bottom: 0 } }>
+								<CartesianGrid vertical={ false } stroke={ GRID_COLOR } strokeDasharray="3 3" />
+								<XAxis dataKey="name" tickLine={ false } axisLine={ false } tick={ { fontSize: 11, fill: TICK_COLOR } } />
+								<YAxis allowDecimals={ false } tickLine={ false } axisLine={ false } tick={ { fontSize: 11, fill: TICK_COLOR } } width={ 38 } />
+								<Tooltip />
+								<Bar dataKey="conversations" name={ __( 'Conversations', 'ai-marketing-expert' ) } fill={ ROOM_COLOR } radius={ [ 6, 6, 0, 0 ] } maxBarSize={ 42 } />
+							</BarChart>
+						</ResponsiveContainer>
+					) : (
+						<EmptyState
+							title={ __( 'No chatbots created yet.', 'ai-marketing-expert' ) }
+							description={ __( 'Create your first AI chatbot to compare performance across bots.', 'ai-marketing-expert' ) }
+						/>
+					) }
 				</Card>
-			) }
-
-			{ /* Daily Breakdown table with pagination */ }
-			{ trends.length > 0 && ( () => {
-				const reversed = trends.slice().reverse();
-				const totalPages = Math.ceil( reversed.length / DAILY_PAGE_SIZE );
-				const paged = reversed.slice( ( dailyPage - 1 ) * DAILY_PAGE_SIZE, dailyPage * DAILY_PAGE_SIZE );
-				return (
-					<Card title={ `${ __( 'Daily Breakdown', 'ai-marketing-expert' ) } (${ reversed.length })` }>
-						<table className="aime-table">
-							<thead>
-								<tr>
-									<th>{ __( 'Date', 'ai-marketing-expert' ) }</th>
-									<th>{ __( 'Conversations', 'ai-marketing-expert' ) }</th>
-									<th>{ __( 'Messages', 'ai-marketing-expert' ) }</th>
-									<th>{ __( 'Leads', 'ai-marketing-expert' ) }</th>
-									<th>{ __( 'Takeovers', 'ai-marketing-expert' ) }</th>
-									<th>{ __( 'Unique Visitors', 'ai-marketing-expert' ) }</th>
-								</tr>
-							</thead>
-							<tbody>
-								{ paged.map( ( row, i ) => (
-									<tr key={ `${ row.date }-${ i }` }>
-										<td>{ row.date }</td>
-										<td>{ row.total_conversations || 0 }</td>
-										<td>{ row.total_messages || 0 }</td>
-										<td>{ row.leads_captured || 0 }</td>
-										<td>{ row.human_takeovers || 0 }</td>
-										<td>{ row.unique_visitors || 0 }</td>
-									</tr>
-								) ) }
-							</tbody>
-						</table>
-						{ totalPages > 1 && (
-							<div className="aime-table-pagination">
-								<Button variant="secondary" disabled={ dailyPage <= 1 } onClick={ () => setDailyPage( dailyPage - 1 ) }>
-									{ __( '\u2190 Previous', 'ai-marketing-expert' ) }
-								</Button>
-								<span className="aime-pagination-info">
-									{ __( 'Page', 'ai-marketing-expert' ) } { dailyPage } / { totalPages }
-								</span>
-								<Button variant="secondary" disabled={ dailyPage >= totalPages } onClick={ () => setDailyPage( dailyPage + 1 ) }>
-									{ __( 'Next \u2192', 'ai-marketing-expert' ) }
-								</Button>
-							</div>
-						) }
-					</Card>
-				);
-			} )() }
+			</div>
 
 			{ /* Recent Conversations */ }
 			<Card
 				title={ __( 'Recent Conversations', 'ai-marketing-expert' ) }
 				actions={
 					<Button variant="link" onClick={ () => onNavigate( 'conversations' ) }>
-						{ __( 'View All', 'ai-marketing-expert' ) }
+						{ __( 'View All →', 'ai-marketing-expert' ) }
 					</Button>
 				}
 			>
-				{ stats?.recent_conversations?.length > 0 ? (
-					<table className="aime-table">
-						<thead>
-							<tr>
-								<th>{ __( 'Visitor', 'ai-marketing-expert' ) }</th>
-								<th>{ __( 'Bot', 'ai-marketing-expert' ) }</th>
-								<th>{ __( 'Status', 'ai-marketing-expert' ) }</th>
-								<th>{ __( 'Messages', 'ai-marketing-expert' ) }</th>
-								<th>{ __( 'Started', 'ai-marketing-expert' ) }</th>
-							</tr>
-						</thead>
-						<tbody>
-							{ stats.recent_conversations.map( ( c ) => (
-								<tr
-									key={ c.id }
-									className="aime-clickable-row"
-									onClick={ () => onNavigate( 'conversation', { id: c.id } ) }
-								>
-									<td>
-										<div className="aime-contact-cell">
-											<strong>{ c.visitor_name || __( 'Anonymous', 'ai-marketing-expert' ) }</strong>
-											{ c.visitor_email && <small>{ c.visitor_email }</small> }
-										</div>
-									</td>
-									<td>{ c.bot_name || '\u2014' }</td>
-									<td>
-										<span
-											className="aime-status-badge"
-											style={ { background: CONVERSATION_STATUS_COLORS[ c.status ] || '#9e9e9e' } }
-										>
-											{ CONVERSATION_STATUS_LABELS[ c.status ] || c.status }
-										</span>
-									</td>
-									<td>{ c.message_count || 0 }</td>
-									<td>{ c.created_at?.split( ' ' )[ 0 ] }</td>
+				{ recentConvs.length > 0 ? (
+					<div className="aime-table-wrap">
+						<table className="aime-table">
+							<thead>
+								<tr>
+									<th>{ __( 'Visitor', 'ai-marketing-expert' ) }</th>
+									<th>{ __( 'Bot', 'ai-marketing-expert' ) }</th>
+									<th>{ __( 'Status', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Messages', 'ai-marketing-expert' ) }</th>
+									<th>{ __( 'Started', 'ai-marketing-expert' ) }</th>
 								</tr>
-							) ) }
-						</tbody>
-					</table>
+							</thead>
+							<tbody>
+								{ recentConvs.map( ( c ) => (
+									<tr
+										key={ c.id }
+										onClick={ () => onNavigate( 'conversation', { id: c.id } ) }
+										style={ { cursor: 'pointer' } }
+									>
+										<td>
+											<strong>{ c.visitor_name || __( 'Anonymous', 'ai-marketing-expert' ) }</strong>
+											{ c.visitor_email && <div style={ { fontSize: 12, color: '#64748b' } }>{ c.visitor_email }</div> }
+										</td>
+										<td>{ c.bot_name || `#${ c.bot_id }` }</td>
+										<td>
+											<span className={ `aime-badge aime-badge-${ c.status === 'active' ? 'success' : c.status === 'human_takeover' ? 'warning' : 'neutral' }` }>
+												{ c.status === 'human_takeover' ? __( 'Human Takeover', 'ai-marketing-expert' ) : c.status }
+											</span>
+										</td>
+										<td className="aime-num">{ c.message_count || 0 }</td>
+										<td>{ c.created_at }</td>
+									</tr>
+								) ) }
+							</tbody>
+						</table>
+					</div>
 				) : (
-					<p className="aime-empty-msg">{ __( 'No conversations yet. Create a chatbot to get started!', 'ai-marketing-expert' ) }</p>
+					<EmptyState
+						title={ __( 'No conversations yet.', 'ai-marketing-expert' ) }
+						description={ __( 'Create and activate a chatbot to start capturing conversations and leads.', 'ai-marketing-expert' ) }
+					/>
 				) }
 			</Card>
+
+			{ /* Daily Breakdown Table */ }
+			{ reversedTrends.length > 0 && (
+				<Card title={ `${ __( 'Daily Breakdown', 'ai-marketing-expert' ) } (${ reversedTrends.length })` }>
+					<div className="aime-table-wrap">
+						<table className="aime-table">
+							<thead>
+								<tr>
+									<th>{ __( 'Date', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Conversations', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Messages', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Leads', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Takeovers', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Unique Visitors', 'ai-marketing-expert' ) }</th>
+								</tr>
+							</thead>
+							<tbody>
+								{ pagedTrends.map( ( row ) => (
+									<tr key={ row.date }>
+										<td><strong>{ row.date }</strong></td>
+										<td className="aime-num">{ row.total_conversations }</td>
+										<td className="aime-num">{ row.total_messages }</td>
+										<td className="aime-num">{ row.leads_captured }</td>
+										<td className="aime-num">{ row.human_takeovers }</td>
+										<td className="aime-num">{ row.unique_visitors }</td>
+									</tr>
+								) ) }
+							</tbody>
+						</table>
+					</div>
+					{ totalDailyPages > 1 && (
+						<div className="aime-table-pagination">
+							<Button variant="secondary" disabled={ dailyPage <= 1 } onClick={ () => setDailyPage( ( p ) => p - 1 ) }>
+								{ __( '← Previous', 'ai-marketing-expert' ) }
+							</Button>
+							<span>{ __( 'Page', 'ai-marketing-expert' ) } { dailyPage } / { totalDailyPages }</span>
+							<Button variant="secondary" disabled={ dailyPage >= totalDailyPages } onClick={ () => setDailyPage( ( p ) => p + 1 ) }>
+								{ __( 'Next →', 'ai-marketing-expert' ) }
+							</Button>
+						</div>
+					) }
+				</Card>
+			) }
 		</div>
 	);
 };
 
-export default Analytics;
+export default ChatbotAnalytics;

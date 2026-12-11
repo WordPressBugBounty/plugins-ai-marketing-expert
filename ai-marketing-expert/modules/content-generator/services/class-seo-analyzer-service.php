@@ -62,6 +62,27 @@ class SeoAnalyzerService {
 	}
 
 	/**
+	 * Rule-based SEO + readability scoring for raw article content (no AI call, no DB write).
+	 *
+	 * @param  string $title      Article title.
+	 * @param  string $html       Article HTML content.
+	 * @param  string $meta_title Optional meta title.
+	 * @param  string $meta_desc  Optional meta description.
+	 * @param  array  $keywords   Optional target keywords.
+	 * @return array {seo_score, readability_score}
+	 */
+	public function analyze( string $title, string $html, string $meta_title = '', string $meta_desc = '', array $keywords = array() ): array {
+		$text              = wp_strip_all_tags( $html );
+		$seo_score         = $this->calculate_seo_score( $title, $text, $keywords, $meta_title, $meta_desc, $html );
+		$readability_score = $this->calculate_readability_score( $text, $html );
+
+		return array(
+			'seo_score'         => $seo_score,
+			'readability_score' => $readability_score,
+		);
+	}
+
+	/**
 	 * Analyze and optimize — AI-powered detailed SEO analysis + rewrite suggestions.
 	 *
 	 * @param  string $content   The HTML content.

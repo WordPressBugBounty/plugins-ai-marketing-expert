@@ -1,308 +1,204 @@
-=== AI Marketing Expert — AI Email Marketing, AI Content Generator, SEO Analyzer, AI Workflow Automation, Social Media & Ai Chatbot ===
+=== AI Marketing Expert — AI Email Marketing, AI Content Generator, SEO Analyzer, Social Media & AI Chatbot ===
 Contributors: nalam
-Tags: email marketing, lead finder, ai marketing, b2b leads, ai chatbot
+Tags: email marketing, ai chatbot, ai content, seo analyzer, social media
 Requires at least: 6.2
-Tested up to: 7.1
+Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.2.12
+Stable tag: 1.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-All-in-one AI marketing & workflow automation: Email campaigns, AI chatbot, B2B leads, AI content, SEO analyzer, social, and abandoned cart recovery.
+All-in-one AI marketing for WordPress: Unlimited email campaigns, AI content & SEO analyzer, social scheduler, and theme-proof AI chatbot.
 
 == Description ==
 
-**AI Marketing Expert** is the most complete AI-powered marketing suite for WordPress. Instead of paying for Apollo/Hunter, Mailchimp, Jasper, Semrush, Hootsuite, Intercom, CartBounty, and Zapier separately, you get all in one place — B2B lead finder, email marketing, content generation, SEO, social media, a live AI chatbot, workflow automation, and WooCommerce abandoned cart recovery — built right into your WordPress admin.
+**Stop paying $200+/month for five disconnected marketing subscriptions.** **AI Marketing Expert** brings **Email Marketing**, **AI Content Generation**, **On-Page SEO Analysis**, **Social Media Scheduling**, and a **24/7 AI Support Chatbot** together inside one fast, native WordPress plugin—powered by your own API keys with **zero artificial limits**.
 
-Powered by your choice of leading AI models (ChatGPT, Claude, Gemini, or OpenRouter), every module is designed to save you hours every week and help you grow your audience consistently without burnout.
+Whether you run a content blog, a WooCommerce store, a SaaS business, or a WordPress agency managing client websites, AI Marketing Expert replaces bloated SaaS stacks (Mailchimp, Jasper, Surfer/Semrush basics, Buffer, and Intercom) with a unified, privacy-first marketing command center that runs directly on your WordPress server.
 
-The built-in **SEO Analyzer** module gives you AI-powered keyword research, on-page audits, rank tracking, and topical authority mapping — all without leaving WordPress.
+Connect **Google AI Studio (Gemini 3.1 / 3.0 / 2.5)**, **OpenAI (GPT-4o / o3)**, **Anthropic Claude**, **OpenRouter**, or any OpenAI-compatible endpoint—and let every module work together from one shared AI engine with automatic fallback and smart cooldown protection.
 
-🔗 **[View Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** | 🚀 **[View documentation](https://wpthemespace.com/ai-marketing-expert-docs)**
+🔗 **[Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** | 📚 **[Documentation](https://wpthemespace.com/ai-marketing-expert-docs)** | 💻 **[Open Source on GitHub](https://github.com/noralam/AI-Marketing-Expert)**
 
-Whether you are a blogger, an e-commerce store owner, a small business, or a freelancer managing client sites, AI Marketing Expert gives you enterprise-grade marketing automation at zero extra tool cost.
-
----
-
-### 🎬 Watch The Setup Video
+### 🎬 Watch The Quick Setup Video
 [youtube https://www.youtube.com/watch?v=BiYoVVesf1s]
 
-= ✅ Why AI Marketing Expert? =
+= ✅ What Makes AI Marketing Expert Different? =
 
-* **All-in-one** — Six complete marketing tools in a single WordPress plugin
-* **AI-native** — Every module uses AI to write, optimize, and automate your marketing
-* **Your AI, your keys** — Connect OpenAI, Anthropic Claude, Google Gemini, or OpenRouter
-* **Modular** — Activate only the modules you need
-* **Privacy-first** — API keys encrypted at rest (AES-256), GDPR-compliant chatbot consent enabled by default
-* **100% Free & Fully Functional** — Unlimited email campaigns, subscribers, AI content generation, custom presets, SEO audits, rank tracking, and chatbot conversations with your own API keys.
+* **True All-in-One WordPress Architecture** — Five complete, production-ready marketing modules (Email Marketing, AI Content Generator, SEO Analyzer, Social Media Scheduler, and AI Chatbot) sharing one unified Executive Dashboard, one AI Provider layer, and one Subscriber CRM.
+* **100% Free Core With Zero Artificial Caps** — Unlimited email subscribers, unlimited email campaigns, unlimited AI articles, unlimited SEO audits, unlimited social accounts, and unlimited chatbot conversations using your own AI API keys.
+* **Bring Your Own AI Keys (BYOK) + Smart Auto-Fallback** — Connect Google Gemini (free tier available), OpenAI, Anthropic Claude, OpenRouter, or custom endpoints. If one provider hits a rate limit, the plugin automatically fails over to your next connection and uses smart adaptive cooldown (`60s` on first transient error, `300s` on repeat) with 1-click **Clear Cooldown** recovery.
+* **Built for Both Classic SEO & Modern AI Search (GEO / AEO)** — Generate structured long-form articles with Quick Answer Boxes (GEO), FAQ Sections (AEO), Table of Contents, clean heading hierarchy, and real-time SEO/readability scoring so your pages rank on Google and get cited by AI assistants.
+* **Privacy-First & Self-Hosted** — Your subscriber lists, leads, chat logs, and analytics stay in your WordPress database. API keys and SMTP passwords are encrypted at rest with **AES-256-GCM**, and GDPR chatbot opt-in consent is enabled by default.
+* **Modular & Lightweight** — Enable only the modules you need. Heavy AI calls and email queues run in wp-admin or background WP-Cron; only the optional, theme-isolated chatbot widget loads asynchronously on the frontend.
 
----
+= 📊 Executive Command Center Dashboard =
 
-= 📧 Email Marketing =
+Manage your entire WordPress marketing operation from a single, distraction-free command center redesigned for instant clarity:
 
-A complete email CRM, cold outreach, and campaign system built inside WordPress — no Mailchimp or external lead generation subscriptions needed.
+* **Executive KPI Strip with Micro-Sparklines** — Track Subscribers, Published Articles, Average SEO Score, and Chatbot Leads/Chats with period-over-period growth trends and 14-day inline SVG sparklines.
+* **Marketing Activity Timeline (7d / 30d / 90d)** — Interactive multi-series trend chart with per-module filter pills (Email, Content, SEO, Chatbot, Social), compact `K/M` Y-axis scaling, and a **Balanced (`sqrt`) / Linear** scale toggle so smaller daily milestones remain clearly visible alongside high-volume campaign spikes.
+* **Needs Attention Action Panel** — Surfaces actionable alerts (failed email deliveries, low-SEO pages below 60, recent chatbot leads) with 1-click deep links to fix them immediately.
+* **30-Day AI Usage Table** — Clean 4-column summary table (**Tokens | Calls | Success | Est. Cost**) with top model attribution and live Gemini 3.1 / 3.0 / OpenAI / Claude cost tracking.
 
-**🎯 B2B Lead Finder & Autopilot Pipeline**
+= 📧 Email Marketing & Unlimited Subscriber CRM =
 
-* **Instant Prospect Search** — Find verified B2B leads by job title/role (CEO, Founder, CMO, Sales Lead), industry, location, and company size.
-* **1-Click Lead Collection** — Collect discovered prospects directly into your verified subscriber lists with a single click.
-* **Autopilot Pipeline** — Set your ideal customer criteria once and let the automated engine find, verify, and import fresh high-converting leads on autopilot.
-* **Built-in Email Validation** — Automatic syntax and domain MX deliverability verification before adding to lists to safeguard sender reputation.
-* **Cold Outreach Ready** — Pipe collected leads immediately into cold outreach campaigns and multi-step automated email nurture funnels.
+Run full email marketing campaigns directly from WordPress without paying monthly per-subscriber fees.
 
 **Subscriber Management**
+* Unlimited subscribers with custom fields, tags, and list segmentation.
+* Import contacts via CSV upload, WordPress registered users, or WooCommerce customers.
+* Built-in email format and fake/test domain validation on import and signup.
+* Individual subscriber profiles with activity timeline and internal notes.
+* Public subscription endpoint via WordPress REST API.
 
-* Unlimited subscribers
-* Add, edit, bulk manage, and delete subscribers
-* Custom fields, tags, and list segmentation
-* Import & Export from CSV, WordPress users, or WooCommerce customers
-* Full subscriber profile with activity history and notes
-* Public subscribe form via REST API
+**Campaigns & AI Email Copywriting**
+* Create, schedule, and send unlimited broadcast campaigns targeted by All Contacts, Lists, or Tags.
+* Track open rates, click rates, per-link clicks, unsubscribes, and live send progress.
+* Reusable HTML email templates with merge tags, live preview, and starter layouts.
+* AI-powered subject line generator, preview text suggestions, and email template drafting.
+* Dedicated browser web-view link (`?aime_track=web_view`) and RFC-compliant `List-Unsubscribe` one-click headers.
 
-**Campaigns**
+**Multi-Connection SMTP Pool & Auto-Rotation**
+* Connect multiple SMTP accounts (Gmail, Microsoft 365 / Outlook, Amazon SES, SendGrid, Mailgun, Brevo, Postmark, Resend, SparkPost, SendLayer, or Custom SMTP).
+* Configure per-connection daily sending caps with automatic rotation and failover.
+* Built-in test email sender before saving any connection.
 
-* Create, schedule, and send unlimited email campaigns
-* Choose recipients by list, tag, or audience segment
-* Track open rates, click rates, unsubscribes, and per-link click metrics
-* Live campaign progress monitoring
+= 📝 AI Content Generator & Existing Post Refresher =
 
-**Email Automation & Drip Funnels**
+Publish authoritative, search-ready articles in minutes—or refresh older WordPress posts to recover lost rankings.
 
-* Multi-step drip/funnel sequences with triggers
-* Enroll and unenroll subscribers per funnel
-* Funnel performance metrics dashboard
+* **Full SEO, GEO & AEO Article Generation** — Generate complete articles with title, outline, introduction, structured H2/H3 sections, Table of Contents, Quick Answer Box (GEO), FAQ section (AEO), meta title, meta description, and conclusion.
+* **Inline AI Selection Rewrite Toolbar** — Highlight any sentence or paragraph inside the article editor to instantly **Improve**, **Shorten**, **Expand**, **Simplify**, **Make Professional**, or **Fix Grammar** without regenerating the whole post.
+* **Import & Refresh Existing WordPress Posts** — Pull any published or draft WordPress post directly into the Content Generator with 1 click, automatically calculate its baseline SEO & readability score, optimize it with AI, and update the live post seamlessly.
+* **Needs SEO Improvement Alerts (`Fix Now →`)** — Content Analytics automatically flags articles scoring below 70 in SEO so you can jump straight into the editor and fix them.
+* **Free Stock Photo Search & Sideload** — Search royalty-free Pexels and Pixabay photos and import them directly to your WordPress Media Library with SSRF-protected sideloading.
+* **Rule-Based SEO & Readability Scoring** — Instant on-page scoring for title length, keyword placement, heading structure, word count, and readability with zero extra AI cost.
 
-**Templates & AI Writing**
+= 🔍 SEO Analyzer & 1-Click SEO-to-Content Bridge =
 
-* Reusable HTML email templates with merge tag placeholders
-* Template preview renderer
-* Default templates ready to use on activation
-* AI-generated subject lines, preview text, and copy suggestions
+Research keywords, audit your WordPress pages, and turn keyword opportunities straight into published content.
 
-**SMTP & Sending**
+* **AI Keyword Research** — Discover high-intent keyword ideas, search intent insights, and content angles tailored to your niche.
+* **Persistent Keyword Vault** — Save, filter, and organize unlimited target keywords directly inside WordPress.
+* **1-Click `Write →` SEO-to-Content Bridge** — Click **Write →** on any keyword in your Keyword Vault to launch the AI Content Generator pre-filled with that exact topic and target keyword.
+* **On-Page SEO Audits** — Run structured audits on WordPress posts and pages with prioritized, actionable optimization fixes.
+* **SEO Health Analytics** — Monitor site-wide average SEO scores, audited pages, and low-scoring content from one dashboard.
 
-* Multi-connection SMTP with automatic fallback (Gmail, Outlook, Amazon SES, SendGrid, Mailgun, SparkPost, custom SMTP)
-* Test connection before saving
-* List-Unsubscribe headers + one-click unsubscribe footer for compliance
+= 💬 AI Chatbot — Theme-Proof, Interactive & Lead-Ready =
 
-**Email Deliverability & Bounce Management**
+Deploy a fast, intelligent 24/7 AI assistant on your WordPress site that answers visitor questions from your real content and turns conversations into email subscribers.
 
-* **Zero-Config IMAP Bounce Detection** — Pure PHP IMAP4 SSL socket engine that automatically connects to your mailbox using existing SMTP credentials with zero manual IMAP setup. Independent of the deprecated ext-imap extension (PHP 8.1–8.4+ ready).
-* **Cloud ESP Suppression Sync** — Autonomous background synchronization for Brevo, SendGrid, and Mailgun to automatically pull hard bounce events and spam complaints via REST APIs.
-* **Pre-flight DNS MX Deliverability Guard** — Pre-checks recipient domain DNS MX records before dispatch to prevent bounces from invalid domains.
-* **Custom Tracking Domain (Branded CNAME)** — Use your own branded domain (e.g., https://track.yourdomain.com) for open and click tracking.
-* **Deliverability Health Dashboard** — Real-time monitoring of clean vs quarantined bounce ratios with on-demand bounce scanning.
+* **2-Column Bot Editor with Live Interactive Test Chat** — Design your bot on the left and test real live AI conversations immediately in the sticky preview widget on the right before going live.
+* **Quick-Reply Starter Chips** — Configure up to 4 clickable conversation starter buttons inside the chat window so visitors can start with a single tap.
+* **Automatic A2UI-Style Quick Action Links** — Whenever your bot references pages, forms, or resources (such as My Account, Contact Form, or Support Docs), links stay clean and readable inside paragraphs while automatically rendering as a sleek **Quick Action Pill Bar** (`↗`) right below the message—zero extra AI tokens required.
+* **1-Click `+ Add to Knowledge Base` From Live Chats** — Turn any helpful answer or visitor question from real conversation logs into a permanent Q&A knowledge base entry in one click.
+* **WordPress Knowledge Base** — Index your WordPress posts, pages, documents, URLs, and custom Q&A pairs so answers stay grounded in your site's real facts.
+* **Bulletproof Theme Isolation & Full Color Sync** — Hardened `#aime-chatbot-widget` CSS isolation prevents active WordPress themes (light or dark mode) from breaking widget buttons, inputs, or text contrast. Your chosen Primary Color syncs cleanly across header, launcher bubble, user messages, send button, links, and starter chips, with built-in **Default**, **Modern Dark**, and **Minimal Clean** themes.
+* **Lead Capture & Modern Analytics** — Built-in chat lead forms automatically save leads into your Email Marketing CRM. Monitor performance with ArcGauge completion visuals and Recharts conversation analytics.
+* **GDPR-First Design** — Visitor opt-in consent screen enabled by default, plus `[aime_discussions]` shortcode support.
 
----
+= 📱 Social Media Scheduler With Live Platform Previews =
 
-= 📝 AI Content Generator =
+Plan, preview, and publish AI-crafted social posts across major networks without leaving WordPress.
 
-Write complete, SEO-optimized blog posts with one click using the AI content generator.
+* **Multi-Network Publishing** — Connect Facebook Pages, Instagram Business accounts, LinkedIn (personal profiles & company pages), and X/Twitter via 1-Click OAuth or manual tokens.
+* **Live Platform Mockup Preview** — Preview exactly how your post, image, and caption will look on **Facebook**, **Instagram**, and **LinkedIn** side-by-side while composing.
+* **AI Captions & Hashtags** — Generate short, standard, or storytelling captions tailored to each platform's tone, plus targeted hashtags and free Pexels/Pixabay stock photos.
+* **Reliable Background Scheduling** — Timezone-safe scheduling powered by 5-minute WP-Cron processing with automatic retry safeguards.
 
-* Generate full articles: title, introduction, structured body sections, and CTA
-* **Deep Humanize (Enhanced in 1.2.6)** — Rewrite and polish text with strict structural preservation of Table of Contents, Quick Answer boxes, FAQs, intro paragraphs, and media elements
-* **Contextual Internal Linking (NEW in 1.2.6)** — Automatically scans existing articles and contextually injects natural internal links on publish
-* **SEO Multi-Plugin Sync (NEW in 1.2.6)** — Synchronizes Focus Keyword, Meta Title, and Meta Description directly into Yoast SEO, Rank Math, and All-in-One SEO (AIOSEO)
-* Per-section SEO analysis: keyword density and readability scoring
-* Configure word count, tone, target keyword, categories, and tags
-* Publish directly or save as WordPress draft
-* Scheduled publishing via WP-Cron
-* Save generation presets with custom brand voice settings
-* Article generation history and per-article stats
+= 🤖 Multi-Provider AI Engine & Smart Cooldown =
 
----
+Configure all your AI connections once and share them across every marketing module:
 
-= 🔍 SEO Analyzer =
+* **Google AI Studio (Gemini)** — Gemini 3.1 Flash-Lite, Gemini 3.1 Pro, Gemini 3 Flash, Gemini 2.5 Pro, Gemini 2.5 Flash, Gemma 3 (free tier available).
+* **OpenAI (ChatGPT)** — GPT-4o, GPT-4o mini, o3-mini, GPT Image, and compatible models.
+* **Anthropic Claude** — Claude Sonnet, Claude Haiku, Claude Opus models.
+* **OpenRouter** — Access 200+ open and frontier models (DeepSeek, Llama, Mistral, Qwen, and more) with one API key.
+* **Custom Providers** — Any OpenAI-compatible or Anthropic-compatible endpoint.
+* **Smart Cooldown & Diagnostics** — Transient rate limits pause a provider for just `60 seconds` on the first error (escalating to `300 seconds` only on consecutive failures), display the exact `Last error:` message, auto-failover to your fallback connection, and include a 1-click **Clear Cooldown** button.
 
-AI-powered SEO intelligence and on-page optimization without leaving WordPress. The SEO Analyzer module covers everything from keyword discovery to rank tracking — no separate SEO tool needed.
+= ⭐ Optional Pro Add-on: AI Marketing Expert Pro =
 
-* **Keyword Research** — Discover keyword opportunities with AI analysis
-* **Keyword Vault** — Save and manage keywords persistently
-* **On-Page SEO Audits** — Audit any post or page; auto-audit triggers on post save
-* **Site-Wide Batch Audits** — Audit all posts at once
-* **Topical Authority Mapping** — Build pillar + cluster content maps with visual coverage
-* **Content Calendar** — Plan content around keyword targets
-* **Rank Tracking** — Daily keyword rank checks with historical trend charts
-* **Link Building Pipeline** — AI-powered outreach suggestions and prospect management
-* **Entity SEO & Schema** — Structured data suggestions and competitor gap analysis
-* **Export** — CSV and PDF export of all reports
+Everything listed above is **100% free and fully functional** in this plugin. For stores, agencies, and high-volume teams that want advanced automation, the separate **AI Marketing Expert Pro** add-on (available at [wpthemespace.com](https://wpthemespace.com/ai-marketing-expert/)) extends each module cleanly via native Extension Slots:
 
----
+* **AI Chatbot & Google A2UI WooCommerce Pro** — Native **Google A2UI WooCommerce Shopping Agent** (interactive product carousels, 1-click AJAX Add-to-Cart, Buy Now, and live Order Status Lookup inside chat), **Proactive Greeting Nudge** floating toast above the launcher, Live Human Agent Takeover, and CSV transcript export.
+* **AI Content Generator Pro** — **Bulk Article Generator Queue** (generate multi-topic SEO article batches automatically with scoring), Custom Brand Voices, Reusable Presets, Deep Humanize, Contextual Auto Internal Linking, Multi-Plugin SEO Auto-Sync (Yoast, Rank Math, AIOSEO, SEOPress), and Version History.
+* **Email Marketing Pro** — **B2B Lead Finder & Autopilot Pipeline**, Visual Email Automations & Drip Funnels, Campaign A/B Testing, Smart Engagement Segments, Bulk CSV Export, Zero-Config Pure PHP IMAP Bounce Detection (PHP 8.4 ready), Cloud ESP Suppression Sync (Brevo, SendGrid, Mailgun), and Branded Tracking Domains (CNAME).
+* **Social Media Pro** — **Evergreen Auto-Reshare Queue** (automatically recycle top-performing posts on schedule), Visual Drag-and-Drop Calendar, 1-Click Blog/Product-to-Social Repurposer, Auto-Share on Publish, and AI Social Image Generator.
+* **SEO Analyzer Pro** — Daily Keyword Rank Tracker, Topical Authority Map, AI Content Calendar, Link Building Pipeline, Site-Wide Batch Audits, and Entity SEO.
+* **Visual Workflow Automation & WooCommerce Cart Recovery** — Canvas-based Visual Workflow Builder, Text-to-Workflow AI Generator, **Outgoing HTTP Webhooks** (connect to Zapier, Make, n8n, Slack, or custom CRMs), Wait/Delay steps, WooCommerce Abandoned Cart Recovery with 1-click deep links, and Event/Schedule triggers.
 
-= 📱 Social Media Scheduler =
+= 🔒 Security, Privacy & WordPress.org Standards =
 
-Schedule and publish AI-generated social posts to Facebook, Instagram, LinkedIn, and X/Twitter directly from WordPress.
-
-* Connect accounts via OAuth (Facebook, Instagram, LinkedIn, X/Twitter)
-* Auto-share on publish — automatically generate and schedule AI social posts when a blog post or WooCommerce product is published
-* Compose and publish to one or multiple accounts simultaneously
-* AI caption generation optimized per platform
-* AI hashtag suggestions
-* 5-minute WP-Cron processing for reliable scheduled delivery
-* Visual drag-and-drop scheduling calendar
-* Repurpose blog articles as social posts with one click
-* Bulk upload and schedule multiple posts at once
-* Engagement analytics: likes, comments, shares, reach, impressions
-
----
-
-= 💬 AI Chatbot =
-
-Add an intelligent AI chatbot to your WordPress site for 24/7 customer support, lead capture, and visitor engagement.
-
-* Create and configure chatbot instances with a custom system prompt and personality
-* Customizable widget colors, position, and branding
-* Full conversation history in WordPress admin
-* **Knowledge Base** — Index documents, URLs, and WooCommerce products so the AI gives accurate site-specific answers
-* **Lead Capture** — Configurable forms inside the chat widget; leads are automatically saved as subscribers in the Email module
-* **Human Takeover** — Escalate live conversations to a human agent
-* **Business Hours** — Set availability windows and configure offline messages
-* **Custom CSS Theming** — Full visual customization
-* `[aime_discussions]` shortcode for a public discussions page
-* Visitor satisfaction rating and conversation analytics
-* GDPR-compliant opt-in consent notice enabled by default
-
----
-
-= 🛒 WooCommerce Cart Abandonment & Recovery =
-
-Recover lost store revenue automatically without paying for separate expensive SaaS tools like CartBounty, Klaviyo, or Abandoned Cart Pro.
-
-* **Real-Time Session Tracking** — Tracks both logged-in customers and guest visitors across browsing sessions using secure tokens (`aime_cart_token`).
-* **GDPR-Compliant Checkout Cart Recovery** — Captures guest cart recovery details only when enabled by the store administrator and explicitly opted into by the shopper on checkout.
-* **Automated Inactivity Detection** — Scheduled 15-minute WP-Cron evaluates inactive sessions (configurable, default 30 mins) and marks them as abandoned.
-* **1-Click Cart Restoration Deep Links** — Generates encrypted restoration links (`{event.recovery_url}`) that reload items, variations, and quantities in 1-click and direct shoppers straight to checkout.
-* **1-Click Single-Quantity Checkout** — Automatically detects accidental duplicate quantities (`cart_type: duplicate_qty`) and provides a 1-click deep link (`{event.single_qty_url}`) to complete checkout with just 1 item without manual cart editing.
-* **1-Click Single-Item Checkout Links** — For carts with multiple products (`cart_type: multiple_items`), generates individual 1-click direct checkout links (`{event.single_item_links}`) so shoppers can easily purchase just the item they want most.
-* **Smart Cart Type Branching** — Branch workflows based on cart contents (`single_item`, `duplicate_qty`, `multiple_items`) with pre-built smart templates and AI text-to-workflow recipes.
-* **Order Recovery Detection** — Automatically detects when a customer completes their order, marking carts as recovered and attributing recovered revenue.
-* **Universal Workflow Integration** — Seamlessly triggers automated recovery email sequences, discount offers, and store manager alerts via Workflow Automation.
-
----
-
-= ⚙️ Workflow Automation =
-
-Chain actions from every module into scheduled, automated marketing workflows — like a built-in Zapier for your WordPress marketing stack.
-
-* **Visual Workflow Builder** — Canvas-based visual step editor with drag-and-drop branching and real-time execution graphs
-* **Text-to-Workflow AI Generator** — Describe your automation in plain natural language (English or Bengali) or pick from 8 high-converting recipes, and AI builds the entire canvas graph automatically
-* **Wait / Delay Step** — Pause workflow execution between steps for seconds, minutes, hours, or days (e.g. Abandoned Cart -> Wait 1 Hour -> Send Email 1 -> Wait 24 Hours -> Send Email 2)
-* **Direct Email Sending** — Dispatch instant emails using your configured multi-connection SMTP pool with dynamic token substitution
-* **E-Commerce Triggers** — WooCommerce Cart Abandoned and WooCommerce Order Completed with minimum value filters and recovery URLs
-* **Lead & Event Triggers** — Inbound Webhook, Contact Form 7 Submission, User Registered, Comment Posted, New Subscriber, and Post Published
-* **Schedule Triggers** — Once, hourly, daily, weekly, monthly, or custom intervals
-* **Conditional Logic** — Branch workflows with Yes/No paths based on upstream step results, text matches, or numeric score comparisons
-* **Pre-Built Blueprint Templates** — Instant starter blueprints including Cart Recovery, Post-Purchase Review Requests, CF7 Auto-Responders, and Content Repurposing engines
-
----
-
-= 🤖 Supported AI Providers =
-
-All modules share one AI provider system. Add as many connections as you need and assign them per module.
-
-* **OpenAI (ChatGPT)** — GPT-4o, GPT-4o mini, o3-mini, GPT Image and more
-* **Anthropic Claude** — Claude 4 Sonnet, Claude 3.5 Haiku, Claude 3 Opus and more
-* **Google AI Studio (Gemini)** — Gemini 2.5 Pro, Gemini 2.5 Flash, Gemma 3 and more
-* **OpenRouter** — Access 200+ models through one API key (Llama, Mistral, DeepSeek, and more)
-* **Custom Provider** — Any OpenAI-compatible or Anthropic-compatible API endpoint
-
-API keys are encrypted at rest using AES-256-GCM authenticated encryption with WordPress salt-derived keys. Keys can also be loaded from PHP constants or environment variables for production security.
-
----
-
-= 🔒 Security & Privacy =
-
-* All API keys and SMTP credentials are encrypted at rest (AES-256-GCM)
-* SSRF protection on all remote URL fetches
-* HMAC-signed email tracking links
-* Subscriber lists and captured contact details remain on your WordPress server; AI providers receive only the prompts and chat messages needed to generate responses (with visitor opt-in consent enabled by default)
-* Full compliance with WordPress coding standards and Plugin Check
-
----
-
-= 📊 Unified Dashboard =
-
-The main AI Marketing dashboard shows:
-
-* Summary stats from all active modules
-* Per-module activity trend charts (7–90 day range)
-* Quick links to create campaigns, generate content, and manage subscribers
-
----
-
-= 🔌 Integrations =
-
-* Anthropic Claude, OpenAI GPT, Google Gemini, OpenRouter
-* SMTP providers: Gmail, Outlook, Amazon SES, SendGrid, Mailgun, SparkPost, Custom
-* Facebook Pages, Instagram Business, X/Twitter
-* WordPress Posts, WooCommerce Products
-* WP-Cron for scheduled task execution
-
----
+* **AES-256-GCM Encryption** for all stored AI API keys and SMTP credentials (with PHP constant / environment variable support).
+* **Parameterized SQL (`$wpdb->prepare`)** with `%i` table identifiers across all database queries.
+* **Pre-Authentication IP Rate Limiting** on inbound webhooks and external cron endpoints to prevent brute-force attacks.
+* **SSRF Protection** on remote URL fetches and stock media sideloading, plus **HMAC-signed** tracking and recovery links.
+* **Full WordPress Coding Standards & Plugin Check (PCP)** compliance—tested up to **WordPress 7.2** and **PHP 8.0–8.4+**.
 
 == Installation ==
 
 **From the WordPress Plugin Directory:**
 
-1. Go to **Plugins → Add New** in your WordPress admin
-2. Search for **AI Marketing Expert**
-3. Click **Install Now** and then **Activate**
-4. Click **AI Marketing** in the left admin menu to get started
+1. Go to **Plugins → Add New** in your WordPress admin.
+2. Search for **AI Marketing Expert**.
+3. Click **Install Now** and then **Activate**.
+4. Open **AI Marketing** in your left WordPress admin menu.
 
 **Manual Installation:**
 
-1. Download the plugin zip file
-2. Go to **Plugins → Add New → Upload Plugin**
-3. Upload the zip and click **Install Now**
-4. Activate and go to **AI Marketing** in your admin menu
+1. Download the `ai-marketing-expert.zip` file.
+2. Go to **Plugins → Add New → Upload Plugin**.
+3. Upload the zip, click **Install Now**, and **Activate**.
 
-**Setup:**
+**Quick Setup (2 Minutes):**
 
-1. Go to **AI Marketing → Settings → AI Providers** and add at least one AI connection (Google AI Studio is free to start)
-2. Enable the modules you want from the Modules screen
-3. Configure each module from its submenu page
+1. Go to **AI Marketing → Settings → AI Providers** and connect an AI key (**Google AI Studio / Gemini** is free to start).
+2. Enable the modules you want (Email Marketing, Content Generator, SEO Analyzer, Social Media, AI Chatbot).
+3. Configure SMTP under **Email Marketing → SMTP** if you plan to send email campaigns.
 
 == Frequently Asked Questions ==
 
-= Does this plugin require an API key? =
+= What is AI Marketing Expert best used for? =
 
-AI-powered features (content generation, AI subject lines, chatbot, SEO analysis, social captions) require an AI provider API key. You can use Google AI Studio (Gemini) which offers a free tier, or OpenAI, Anthropic Claude, or OpenRouter. Non-AI features like SMTP email sending and subscriber management work without any API key.
+AI Marketing Expert is an all-in-one WordPress marketing suite for running unlimited email campaigns, generating SEO/GEO/AEO blog posts, auditing on-page SEO, scheduling social media posts, and operating a 24/7 AI support chatbot—all from one WordPress dashboard using your own AI API keys.
 
-= Which AI provider should I start with? =
+= Is the core plugin really free with no subscriber or article limits? =
 
-Google AI Studio (Gemini) is the easiest to start with — it offers a free API tier with no credit card required. Sign up at ai.google.dev, create an API key, and paste it into AI Marketing → Settings → AI Providers.
+Yes. All five core modules—Email Marketing (unlimited subscribers & campaigns), AI Content Generator, SEO Analyzer, Social Media Scheduler, and AI Chatbot—are 100% free with zero artificial quotas or usage caps. You only supply your own AI provider API key (and SMTP credentials for sending email).
 
-= Is the email marketing feature really free with unlimited subscribers? =
+= Which AI provider is easiest to start with for free? =
 
-Yes. It includes unlimited subscribers and unlimited email campaigns. There is no artificial subscriber or campaign cap.
+**Google AI Studio (Gemini)** is the fastest way to start—it offers a generous free API tier with no credit card required. Create an API key at [aistudio.google.com](https://aistudio.google.com/), paste it under **AI Marketing → Settings → AI Providers**, and select a fast model like **Gemini 3.1 Flash-Lite** or **Gemini 2.5 Flash**.
 
-= Does the chatbot work with WooCommerce? =
+= Can I optimize and refresh my existing WordPress blog posts with AI? =
 
-Yes. You can index your WooCommerce product catalog into the chatbot knowledge base so it can answer product questions, check availability, and assist shoppers automatically.
+Yes. Inside **Content Generator → Articles**, click **Import WP Post** to pull any published or draft WordPress post into the editor. The plugin automatically calculates its baseline SEO and readability score, lets you highlight any paragraph for inline AI rewrites, and updates your WordPress post directly.
 
-= Can I use multiple AI providers at the same time? =
+= How does the AI Chatbot display links and avoid WordPress theme conflicts? =
 
-Yes. You can add multiple AI provider connections and assign different providers to different modules — for example, GPT-4o for content generation and Claude for your chatbot.
+The chatbot widget uses strictly scoped CSS (`#aime-chatbot-widget`) so active light or dark WordPress themes cannot override widget buttons, fonts, or text contrast. When the bot mentions pages or links, they appear as clean inline text links inside the message and automatically render as a clickable **A2UI-style Quick Action Pill Bar** right below the reply.
+
+= Does the AI Chatbot work with WooCommerce stores? =
+
+Yes. In the free plugin, you can index your WooCommerce products and pages into the chatbot knowledge base to answer shopper questions 24/7. If you want interactive **Google A2UI Product Carousels**, 1-Click AJAX Add-to-Cart, and live Order Status Lookup inside the chat window, those are available via the optional **AI Marketing Expert Pro** add-on.
+
+= What happens if an AI provider hits a rate limit during generation? =
+
+AI Marketing Expert includes **Smart Auto-Fallback** and **Smart Cooldown**. If your primary provider returns a temporary rate limit, it automatically fails over to your next configured connection, pauses the rate-limited provider for only 60 seconds on the first transient error (escalating to 300 seconds on consecutive failures), shows the exact error reason, and lets you reset it anytime with **Clear Cooldown**.
 
 = Will this plugin slow down my website? =
 
-No. All AI calls and email sending happen in the WordPress admin or via background WP-Cron jobs. The only front-end asset is the optional chatbot widget, which loads asynchronously.
+No. All AI generation, SEO audits, social scheduling, and email sending run inside wp-admin or via background WP-Cron jobs. The only frontend script is the optional chatbot widget, which loads asynchronously only on pages where you enable it.
 
-= Does the social media scheduler support LinkedIn? =
+= Is my subscriber and customer data kept private? =
 
-Yes. The social scheduler supports LinkedIn personal profiles and company pages alongside Facebook Pages, Instagram Business, and X (Twitter).
+Yes. Subscriber lists, captured leads, and analytics remain strictly in your own WordPress database. API keys and SMTP credentials are encrypted at rest with AES-256-GCM. AI providers only receive the specific prompts or chat messages needed to generate a response, and GDPR chatbot opt-in consent is enabled by default.
 
-= Is my data secure? =
+= Where can I get support or read the documentation? =
 
-Yes. All API keys and SMTP credentials are encrypted at rest using AES-256-GCM authenticated encryption. Subscriber lists and contact records remain strictly on your own WordPress server. Chatbot queries and prompt instructions are transmitted to your configured AI provider only to generate replies, with visitor opt-in consent enabled by default. Email tracking uses HMAC-signed URLs to prevent open redirect abuse.
-
-= Can I import existing email subscribers? =
-
-Yes. You can import subscribers from a CSV file, sync from WordPress registered users, or import WooCommerce customers.
-
-= Where can I get support? =
-
-Visit [wordpress.org/support/plugin/ai-marketing-expert/](https://wordpress.org/support/plugin/ai-marketing-expert/) for documentation and support.
+Visit our [Documentation](https://wpthemespace.com/ai-marketing-expert-docs) or open a thread on the [WordPress.org Support Forum](https://wordpress.org/support/plugin/ai-marketing-expert/).
 
 == External Services ==
 
@@ -368,8 +264,20 @@ AI Marketing Expert connects to external services only when configured by an adm
 
 == Changelog ==
 
-= 1.2.12 =
+= 1.3.0 =
+* New: Redesigned Executive Command Center Dashboard v2 — 4 Executive KPI cards with 14-day SVG sparklines, 7d/30d/90d Marketing Activity chart with compact K/M axis labels and Balanced (`sqrt`) / Linear scale toggle, Needs Attention action panel, and a structured 4-column AI Usage (30d) summary table.
+* New: AI Content Generator Inline Selection Rewrite Toolbar — highlight any sentence or paragraph in the editor to Improve, Shorten, Expand, Simplify, Make Professional, or Fix Grammar with AI.
+* New: Import & Refresh Existing WordPress Posts — import any published or draft WordPress post into the Content Generator with automatic baseline SEO & readability scoring (`SeoAnalyzerService::analyze()`) and HTML entity decoding.
+* New: 1-Click SEO-to-Content Bridge (`Write →`) — launch the AI Content Generator pre-filled with any target keyword directly from the SEO Keyword Vault.
+* New: AI Chatbot 2-Column Editor with Sticky Live Interactive Test Chat Preview, Quick-Reply Starter Chips, and 1-Click `+ Add to Knowledge Base` directly from live conversation threads.
+* New: Automatic A2UI-Style Quick Action Link Bar in general chatbot replies — keeps inline paragraph links clean and renders extracted links as clickable action pills below the message with zero extra AI tokens.
+* New: Social Media Live Platform Mockup Preview (Facebook, Instagram, and LinkedIn tabs) right inside the Post Composer.
+* New: Smart AI Cooldown & Diagnostics — first transient provider error cools down for 60s (escalating to 300s on consecutive failures), displays `Last error:` diagnostics, adds a 1-click `Clear Cooldown` button, and adds Gemini 3.1 / 3.0 usage pricing tables.
+* Improved: Hardened Frontend Chatbot Theme Isolation (`#aime-chatbot-widget`) — prevents light and dark WordPress themes from bleeding into widget buttons, inputs, or text contrast; fixed Modern Dark bot bubble contrast and unified Primary Color propagation across header, launcher, bubbles, and links.
+* Improved: Modernized Chatbot Analytics with ArcGauge and Recharts charts plus Plain Permalink-safe REST query handling.
+* Compliance: Completed 1-to-1 ExtensionSlot symmetry (33/33 slots) with zero Pro gating in Free to strictly adhere to WordPress.org Guideline 5.
 * Security: Enforced IP rate limiting prior to token authentication in workflow inbound webhook, email status webhook, and external cron permission callbacks to prevent token brute-forcing.
+* Compatibility: Tested up to WordPress 7.2.
 
 = 1.2.11 =
 * Security: Hardened WooCommerce cart recovery links with HMAC signature verification and an interactive confirmation screen to prevent unauthorized cart manipulation.
@@ -526,8 +434,8 @@ AI Marketing Expert connects to external services only when configured by an adm
 
 == Upgrade Notice ==
 
-= 1.2.12 =
-Security release. Enforces IP rate limiting prior to token authentication in inbound webhook and external cron permission callbacks to prevent token brute-forcing. Immediate upgrade is recommended.
+= 1.3.0 =
+Major feature, UX, and security release: Redesigned Executive Dashboard v2, Inline AI Selection Rewrite, Import & Refresh WP Posts, SEO-to-Content Write Bridge, Chatbot Live Test Preview, Starter Chips, Automatic A2UI Quick Links, Hardened Theme Isolation, Smart 60s AI Cooldown, Pre-Auth Webhook Rate Limiting, and WordPress 7.2 compatibility.
 
 = 1.2.11 =
 Critical security and stability release. Hardens cart recovery links with HMAC verification, implements comprehensive SQL query preparation across all modules, and bounds tracking transients. Immediate upgrade is strongly recommended.

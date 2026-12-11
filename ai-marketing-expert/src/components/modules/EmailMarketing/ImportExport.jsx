@@ -9,6 +9,8 @@ import useApi from '../../../hooks/useApi';
 import Card from '../../common/Card';
 import Notice from '../../common/Notice';
 import CsvImportModal from '../../common/CsvImportModal';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import EmailProPromo from './EmailProPromo';
 
 const SOURCE_OPTIONS = [
 	{ label: __( 'CSV', 'ai-marketing-expert' ), value: 'csv' },
@@ -121,22 +123,6 @@ const ImportExport = () => {
 		setShowValidationModal( true );
 	};
 
-	const handleExport = async () => {
-		try {
-			const res = await get( '/email/subscribers?per_page=99999' );
-			const rows = ( res.items || [] ).map( ( s ) =>
-				[ s.email, s.first_name, s.last_name, s.status ].join( ',' )
-			);
-			const csv = [ 'email,first_name,last_name,status', ...rows ].join( '\n' );
-			const blob = new Blob( [ csv ], { type: 'text/csv' } );
-			const url = URL.createObjectURL( blob );
-			const a = document.createElement( 'a' );
-			a.href = url;
-			a.download = `subscribers-${ new Date().toISOString().slice( 0, 10 ) }.csv`;
-			a.click();
-			URL.revokeObjectURL( url );
-		} catch ( e ) { /* */ }
-	};
 
 	return (
 		<div className="aime-import-export">
@@ -157,11 +143,8 @@ const ImportExport = () => {
 					<div className="aime-import-validation-options">
 						<label className="aime-premium-form-label">{ __( 'Validation & Cleanup', 'ai-marketing-expert' ) }</label>
 						<CheckboxControl label={ __( 'Skip invalid email format', 'ai-marketing-expert' ) } checked={ validation.skip_invalid_format } onChange={ ( v ) => updateValidation( 'skip_invalid_format', v ) } />
-						<CheckboxControl label={ __( 'Skip disposable or temporary email', 'ai-marketing-expert' ) } checked={ validation.skip_disposable } onChange={ ( v ) => updateValidation( 'skip_disposable', v ) } />
 						<CheckboxControl label={ __( 'Skip test, fake, localhost, and placeholder emails', 'ai-marketing-expert' ) } checked={ validation.skip_test_fake } onChange={ ( v ) => updateValidation( 'skip_test_fake', v ) } />
-						<CheckboxControl label={ __( 'Skip role-based emails like info@, support@, admin@', 'ai-marketing-expert' ) } checked={ validation.skip_role_based } onChange={ ( v ) => updateValidation( 'skip_role_based', v ) } />
-						<CheckboxControl label={ __( 'Skip suspicious spam-pattern emails', 'ai-marketing-expert' ) } checked={ validation.skip_spam_patterns } onChange={ ( v ) => updateValidation( 'skip_spam_patterns', v ) } />
-						<CheckboxControl label={ __( 'Check MX records before import', 'ai-marketing-expert' ) } checked={ validation.check_mx } onChange={ ( v ) => updateValidation( 'check_mx', v ) } />
+						<ExtensionSlot name="email.import.validation" validation={ validation } onChange={ updateValidation } fallback={ <EmailProPromo feature="validation" inline /> } />
 					</div>
 
 					{ source === 'wp_users' && (
@@ -225,15 +208,7 @@ const ImportExport = () => {
 					</Button>
 				</Card>
 
-				<Card title={ __( 'Export Contacts', 'ai-marketing-expert' ) }>
-					<p>{ __( 'Download all subscribers as a CSV file.', 'ai-marketing-expert' ) }</p>
-					<Button variant="secondary" onClick={ handleExport } isBusy={ loading }>
-						{ loading
-							? <><Spinner style={ { marginRight: 4 } } />{ __( 'Exporting...', 'ai-marketing-expert' ) }</>
-							: __( 'Download CSV', 'ai-marketing-expert' )
-						}
-					</Button>
-				</Card>
+				<ExtensionSlot name="email.export.card" onNotice={ ( n ) => n?.message && setResult( { message: n.message } ) } fallback={ <EmailProPromo feature="export" compact /> } />
 			</div>
 
 			{ showCsvModal && (
@@ -267,11 +242,8 @@ const ImportExport = () => {
 							<div className="aime-import-validation-options">
 								<label className="aime-premium-form-label">{ __( 'Validation & Cleanup', 'ai-marketing-expert' ) }</label>
 								<CheckboxControl label={ __( 'Skip invalid email format', 'ai-marketing-expert' ) } checked={ validation.skip_invalid_format } onChange={ ( v ) => updateValidation( 'skip_invalid_format', v ) } />
-								<CheckboxControl label={ __( 'Skip disposable or temporary email', 'ai-marketing-expert' ) } checked={ validation.skip_disposable } onChange={ ( v ) => updateValidation( 'skip_disposable', v ) } />
 								<CheckboxControl label={ __( 'Skip test, fake, localhost, and placeholder emails', 'ai-marketing-expert' ) } checked={ validation.skip_test_fake } onChange={ ( v ) => updateValidation( 'skip_test_fake', v ) } />
-								<CheckboxControl label={ __( 'Skip role-based emails like info@, support@, admin@', 'ai-marketing-expert' ) } checked={ validation.skip_role_based } onChange={ ( v ) => updateValidation( 'skip_role_based', v ) } />
-								<CheckboxControl label={ __( 'Skip suspicious spam-pattern emails', 'ai-marketing-expert' ) } checked={ validation.skip_spam_patterns } onChange={ ( v ) => updateValidation( 'skip_spam_patterns', v ) } />
-								<CheckboxControl label={ __( 'Check MX records before import', 'ai-marketing-expert' ) } checked={ validation.check_mx } onChange={ ( v ) => updateValidation( 'check_mx', v ) } />
+								<ExtensionSlot name="email.import.validation" validation={ validation } onChange={ updateValidation } fallback={ <EmailProPromo feature="validation" inline /> } />
 							</div>
 							<div className="aime-csv-options-grid">
 								<div className="aime-csv-option">

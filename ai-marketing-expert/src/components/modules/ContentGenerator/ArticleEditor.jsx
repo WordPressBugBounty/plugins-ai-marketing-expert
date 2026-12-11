@@ -22,6 +22,8 @@ import { Icon, chevronLeft } from '@wordpress/icons';
 import useApi from '../../../hooks/useApi';
 import useSlowWarning from '../../../hooks/useSlowWarning';
 import Card from '../../common/Card';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import ContentProPromo from './ContentProPromo';
 import LoadingBtn from '../../common/LoadingBtn';
 import Loader from '../../common/Loader';
 import { toast } from '../../common/Toast';
@@ -38,7 +40,7 @@ const TONES = [
 	{ label: 'Conversational', value: 'conversational' },
 ];
 
-const PRO_TONES = [ 'humorous', 'formal', 'conversational' ];
+const EXTENDED_TONES = [ 'humorous', 'formal', 'conversational' ];
 
 const LANGUAGES = [
 	{ label: 'English', value: 'en' },
@@ -149,6 +151,7 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 	const [ generatingOutline, setGeneratingOutline ] = useState( false );
 	const [ generatingMeta, setGeneratingMeta ] = useState( false );
 	const [ humanizing, setHumanizing ] = useState( false );
+	const [ rewritingAction, setRewritingAction ] = useState( '' );
 	const [ saving, setSaving ] = useState( false );
 	const [ publishing, setPublishing ] = useState( false );
 	const [ scheduling, setScheduling ] = useState( false );
@@ -173,6 +176,28 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 	const [ errors, setErrors ] = useState( {} );
 	const [ showThinkingHint, setShowThinkingHint ] = useState( true );
 	const editorId = 'aime-tinymce-editor';
+
+	// Consume 1-Click SEO -> Content Generator handoff if present.
+	useEffect( () => {
+		if ( id ) return;
+		try {
+			const raw = window.sessionStorage?.getItem( 'aime_content_bridge' );
+			if ( ! raw ) return;
+			window.sessionStorage.removeItem( 'aime_content_bridge' );
+			const payload = JSON.parse( raw );
+			if ( payload && ( payload.topic || payload.keywords ) ) {
+				setArticle( ( prev ) => ( {
+					...prev,
+					topic: payload.topic || prev.topic,
+					keywords: Array.isArray( payload.keywords ) ? payload.keywords : prev.keywords,
+					serp_outline_context: payload.serp_outline_context || prev.serp_outline_context,
+				} ) );
+				toast( __( 'Pre-filled topic & keywords from SEO Analyzer!', 'ai-marketing-expert' ), 'success' );
+			}
+		} catch ( e ) {
+			// ignore storage errors
+		}
+	}, [ id ] );
 	const editorReady = useRef( false );
 	const editorWrapRef = useRef( null );
 	const contentRef = useRef( '' ); // tracks article.content for imperative syncing
@@ -194,10 +219,12 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 	useEffect( () => {
 		const init = async () => {
 			try {
+				const hasPresets = !! window.aimeSDK?.hasSlot?.( 'content.page.presets' );
+				const hasVoices = !! window.aimeSDK?.hasSlot?.( 'content.page.brand-voices' );
 				const [ presetsRes, taxRes, voiceRes ] = await Promise.all( [
-					get( '/content/presets' ),
+					hasPresets ? get( '/content/presets' ) : Promise.resolve( [] ),
 					get( '/content/wp-taxonomies' ),
-					get( '/content/brand-voices' ),
+					hasVoices ? get( '/content/brand-voices' ) : Promise.resolve( { items: [] } ),
 				] );
 				setPresets( presetsRes || [] );
 				setTaxonomies( taxRes || { categories: [], tags: [], post_types: [] } );
@@ -214,10 +241,12 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 
 				if ( id ) {
 					const res = await get( `/content/articles/${ id }` );
-					try {
-						const versionRes = await get( `/content/articles/${ id }/versions` );
-						setVersions( versionRes.items || [] );
-					} catch ( e ) {}
+					if ( hasVoices ) {
+						try {
+							const versionRes = await get( `/content/articles/${ id }/versions` );
+							setVersions( versionRes.items || [] );
+						} catch ( e ) {}
+					}
 					setArticle( {
 						...defaultArticle,
 						...res,
@@ -389,8 +418,10 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 			if ( id ) {
 				await put( `/content/articles/${ id }`, payload );
 				toast( __( 'Article saved.', 'ai-marketing-expert' ) );
-				const versionRes = await get( `/content/articles/${ id }/versions` );
-				setVersions( versionRes.items || [] );
+				if ( window.aimeSDK?.hasSlot?.( 'content.page.brand-voices' ) ) {
+					const versionRes = await get( `/content/articles/${ id }/versions` );
+					setVersions( versionRes.items || [] );
+				}
 			} else {
 				const res = await post( '/content/articles', payload );
 				toast( __( 'Article created.', 'ai-marketing-expert' ) );
@@ -505,7 +536,7 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 		setStockSearching( true );
 		setStockError( '' );
 		try {
-			const res = await get( `/content/stock-images/search?query=${ encodeURIComponent( q ) }&per_page=12` );
+			const res = await get( '/content/stock-images/search', { query: q, per_page: 12 } );
 			setStockResults( res?.images || [] );
 			setStockSearched( true );
 		} catch ( e ) {
@@ -541,6 +572,38 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 	};
 
 	// Humanize content (rewrite to sound natural)
+	const handleInlineRewrite = async ( action ) => {
+		if ( ! aiConfigured ) {
+			toast( aiDisabledTitle, 'error' );
+			return;
+		}
+		const inst = window.tinymce?.get( editorId );
+		const selectedHtml = inst?.selection?.getContent( { format: 'html' } ) || '';
+		const selectedText = inst?.selection?.getContent( { format: 'text' } )?.trim() || '';
+		if ( ! inst || ! selectedText ) {
+			toast( __( 'Highlight a paragraph or sentence inside the editor first, then click a rewrite action.', 'ai-marketing-expert' ), 'info' );
+			return;
+		}
+		setRewritingAction( action );
+		try {
+			const res = await post( '/content/ai/rewrite', {
+				text: selectedHtml || selectedText,
+				action,
+				tone: article.tone || 'professional',
+				language: article.language || 'en',
+			} );
+			if ( res?.rewritten ) {
+				inst.selection.setContent( res.rewritten );
+				setField( 'content', inst.getContent() );
+				toast( __( 'Selected section rewritten with AI!', 'ai-marketing-expert' ), 'success' );
+			}
+		} catch ( e ) {
+			toast( e?.message || __( 'AI rewrite failed. Please try again.', 'ai-marketing-expert' ), 'error' );
+		} finally {
+			setRewritingAction( '' );
+		}
+	};
+
 	const handleHumanize = async () => {
 		const activeContent = ( editorReady.current && window.tinymce?.get( editorId )?.getContent() ) || article.content;
 		if ( ! activeContent || ! activeContent.trim() ) {
@@ -574,7 +637,7 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 						inst.setContent( res.content );
 					}
 				}
-				if ( id ) {
+				if ( id && window.aimeSDK?.hasSlot?.( 'content.page.brand-voices' ) ) {
 					get( `/content/articles/${ id }/versions` ).then( ( vRes ) => {
 						if ( vRes?.items ) {
 							setVersions( vRes.items );
@@ -1103,6 +1166,29 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 								<p>{ __( 'AI is writing your article...', 'ai-marketing-expert' ) }</p>
 							</div>
 						) }
+						{ ! generating && (
+							<div className="aime-inline-rewrite-bar" role="toolbar" aria-label={ __( 'AI Quick Rewrite', 'ai-marketing-expert' ) }>
+								<span className="aime-inline-rewrite-bar__label">{ __( 'AI Selection Rewrite:', 'ai-marketing-expert' ) }</span>
+								{ [
+									{ key: 'expand',  label: __( 'Expand', 'ai-marketing-expert' ) },
+									{ key: 'shorten', label: __( 'Shorten', 'ai-marketing-expert' ) },
+									{ key: 'clarity', label: __( 'Improve Clarity', 'ai-marketing-expert' ) },
+									{ key: 'example', label: __( 'Add Example', 'ai-marketing-expert' ) },
+									{ key: 'tone',    label: __( 'Match Tone', 'ai-marketing-expert' ) },
+								].map( ( act ) => (
+									<button
+										key={ act.key }
+										type="button"
+										className="aime-inline-rewrite-btn"
+										disabled={ !! rewritingAction || ! aiConfigured }
+										title={ ! aiConfigured ? aiDisabledTitle : __( 'Highlight text in the editor, then click', 'ai-marketing-expert' ) }
+										onClick={ () => handleInlineRewrite( act.key ) }
+									>
+										{ rewritingAction === act.key ? __( 'Rewriting…', 'ai-marketing-expert' ) : act.label }
+									</button>
+								) ) }
+							</div>
+						) }
 						<div className="aime-tinymce-wrap" ref={ editorWrapRef } style={ generating ? { display: 'none' } : undefined } />
 						{ article.content && (
 							<div className="aime-content-stats">
@@ -1111,21 +1197,15 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 							</div>
 						) }
 						{ article.content && (
-							<div className="aime-humanize-wrap">
-								{ humanizing ? (
-									<LoadingBtn>{ __( 'Humanizing...', 'ai-marketing-expert' ) }</LoadingBtn>
-								) : (
-									<Button
-										variant="secondary"
-										onClick={ handleHumanize }
-										disabled={ ! aiConfigured || generating }
-										title={ ! aiConfigured ? aiDisabledTitle : undefined }
-										className="aime-btn-humanize"
-									>
-										{ '\u2728 ' + __( 'Deep Humanize', 'ai-marketing-expert' ) }
-									</Button>
-								) }
-							</div>
+							<ExtensionSlot
+								name="content.editor.humanize"
+								humanizing={ humanizing }
+								generating={ generating }
+								aiConfigured={ aiConfigured }
+								aiDisabledTitle={ aiDisabledTitle }
+								onHumanize={ handleHumanize }
+								fallback={ <ContentProPromo feature="humanize" inline /> }
+							/>
 						) }
 						{ article.content && showThinkingHint && (
 							<div className="aime-ai-thinking-hint" role="status">

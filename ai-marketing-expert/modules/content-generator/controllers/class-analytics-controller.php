@@ -80,12 +80,25 @@ class AnalyticsController {
 			)
 		);
 
+		// Low SEO score articles (< 70) needing optimization.
+		$low_seo_articles = $wpdb->get_results(
+			$wpdb->prepare(
+				"SELECT id, title, status, seo_score, actual_word_count, updated_at
+				 FROM %i
+				 WHERE seo_score > 0 AND seo_score < %d
+				 ORDER BY seo_score ASC LIMIT 8",
+				$articles_table,
+				70
+			)
+		);
+
 		return new \WP_REST_Response( array(
 			'articles_over_time'  => $articles_over_time,
 			'published_over_time' => $published_over_time,
 			'status_breakdown'    => $status_breakdown,
 			'top_tones'           => $top_tones,
 			'recent_articles'     => $recent,
+			'low_seo_articles'    => $low_seo_articles,
 			'totals'              => array(
 				'total_articles'      => $total_articles,
 				'total_published'     => $total_published,

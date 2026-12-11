@@ -109,11 +109,7 @@ class CampaignProcessor {
 		$exclude_tags  = $settings['exclude_tags']  ?? array();
 
 		$subscriber_ids = $this->resolve_recipients( $list_ids, $tag_ids, $send_all, $exclude_lists, $exclude_tags, $segments );
-		$offset = isset( $settings['audience_offset'] ) ? max( 0, (int) $settings['audience_offset'] ) : 0;
-		$limit  = isset( $settings['audience_limit'] ) ? max( 0, (int) $settings['audience_limit'] ) : 0;
-		if ( $offset > 0 || $limit > 0 ) {
-			$subscriber_ids = array_slice( $subscriber_ids, $offset, $limit > 0 ? $limit : null );
-		}
+		$subscriber_ids = (array) apply_filters( 'aime_email_slice_audience_ids', $subscriber_ids, $settings );
 		if ( empty( $subscriber_ids ) ) {
 			$wpdb->update(
 				$campaigns_table,
@@ -318,63 +314,8 @@ class CampaignProcessor {
 	}
 
 	private function resolve_engagement_segment( array $segment ): array {
-		global $wpdb;
-		$p = $wpdb->prefix;
-		$subscribers_table = $p . 'aime_subscribers';
-		$metrics_table     = $p . 'aime_campaign_url_metrics';
-
-		$type  = sanitize_key( $segment['type'] ?? '' );
-		$days  = min( 365, max( 1, absint( $segment['days'] ?? 90 ) ) );
-		$limit = min( 5000, max( 1, absint( $segment['limit'] ?? 500 ) ) );
-		$since = gmdate( 'Y-m-d H:i:s', time() - ( $days * DAY_IN_SECONDS ) );
-
-		if ( ! in_array( $type, array( 'top_openers', 'top_clickers', 'most_engaged' ), true ) ) {
-			return array();
-		}
-
-		if ( 'top_openers' === $type ) {
-			return array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
-				"SELECT s.id
-				 FROM %i s
-				 INNER JOIN %i m ON m.subscriber_id = s.id
-				 WHERE s.status = 'subscribed' AND m.type = 'open' AND m.created_at >= %s
-				 GROUP BY s.id
-				 ORDER BY SUM(CASE WHEN m.type = 'open' THEN m.counter ELSE 0 END) DESC, MAX(m.created_at) DESC, s.id DESC
-				 LIMIT %d",
-				$subscribers_table,
-				$metrics_table,
-				$since,
-				$limit
-				) ) );
-		} elseif ( 'top_clickers' === $type ) {
-			return array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
-				"SELECT s.id
-				 FROM %i s
-				 INNER JOIN %i m ON m.subscriber_id = s.id
-				 WHERE s.status = 'subscribed' AND m.type = 'click' AND m.created_at >= %s
-				 GROUP BY s.id
-				 ORDER BY SUM(CASE WHEN m.type = 'click' THEN m.counter ELSE 0 END) DESC, MAX(m.created_at) DESC, s.id DESC
-				 LIMIT %d",
-				$subscribers_table,
-				$metrics_table,
-				$since,
-				$limit
-				) ) );
-		} else {
-			return array_map( 'absint', $wpdb->get_col( $wpdb->prepare(
-				"SELECT s.id
-				 FROM %i s
-				 INNER JOIN %i m ON m.subscriber_id = s.id
-				 WHERE s.status = 'subscribed' AND m.type IN ('open','click') AND m.created_at >= %s
-				 GROUP BY s.id
-				 ORDER BY (SUM(CASE WHEN m.type = 'open' THEN m.counter ELSE 0 END) + (SUM(CASE WHEN m.type = 'click' THEN m.counter ELSE 0 END) * 3)) DESC, MAX(m.created_at) DESC, s.id DESC
-				 LIMIT %d",
-				$subscribers_table,
-				$metrics_table,
-				$since,
-				$limit
-				) ) );
-		}
+		$ids = apply_filters( 'aime_email_resolve_smart_segment_ids', array(), $segment );
+		return is_array( $ids ) ? array_map( 'absint', $ids ) : array();
 	}
 
 	/* ─── Process queue ────────────────────────────────── */

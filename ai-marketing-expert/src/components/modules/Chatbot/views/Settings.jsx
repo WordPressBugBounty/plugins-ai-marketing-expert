@@ -7,6 +7,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, TextControl, TextareaControl, SelectControl, ToggleControl, TabPanel, Spinner } from '@aime/wp-components';
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
+import ExtensionSlot from '../../../common/ExtensionSlot';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import { toast } from '../../../common/Toast';
@@ -126,7 +127,7 @@ const Settings = () => {
 								<div className="aime-settings-form">
 									<ToggleControl
 										label={ __( 'Auto-Sync Knowledge Base', 'ai-marketing-expert' ) }
-										help={ __( 'Automatically ingest new and updated WordPress posts, pages, and WooCommerce products into the chatbot knowledge base upon publication.', 'ai-marketing-expert' ) }
+										help={ __( 'Automatically ingest new and updated WordPress posts and pages into the chatbot knowledge base upon publication.', 'ai-marketing-expert' ) }
 										checked={ settings.auto_sync_knowledge !== false }
 										onChange={ ( v ) => setField( 'auto_sync_knowledge', v ) }
 									/>
@@ -142,9 +143,8 @@ const Settings = () => {
 										checked={ !! settings.enable_typing_indicator }
 										onChange={ ( v ) => setField( 'enable_typing_indicator', v ) }
 									/>
-									<ToggleControl
-										label={ __( "Enable 'Buy Now' / Direct Checkout Link", 'ai-marketing-expert' ) }
-										help={ __( "When enabled, the chatbot includes direct 'Buy Now' checkout links for products. When disabled (recommended), it provides 'Product Page' links so customers can review details and options without empty cart errors.", 'ai-marketing-expert' ) }
+									<ExtensionSlot
+										name="chatbot.settings.woo-buy-now"
 										checked={ !! settings.enable_buy_now_link }
 										onChange={ ( v ) => setField( 'enable_buy_now_link', v ) }
 									/>

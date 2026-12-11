@@ -8,6 +8,7 @@ import { Button, SelectControl, SearchControl, CheckboxControl } from '@aime/wp-
 import { trash, pencil } from '@wordpress/icons';
 import { navigateToNewArticle } from '../../../../utils/seoContentBridge';
 import useApi from '../../../../hooks/useApi';
+import { menuUrl } from '../../../../utils/menuUrl';
 import Card from '../../../common/Card';
 import Loader from '../../../common/Loader';
 import ConfirmModal from '../../../common/ConfirmModal';
@@ -271,12 +272,30 @@ const KeywordVault = ( { onNavigate, isActive } ) => {
 											/>
 										</td>
 										<td>
-											<Button
-												icon={ trash }
-												isDestructive
-												label={ __( 'Delete', 'ai-marketing-expert' ) }
-												onClick={ () => setConfirmDelete( kw.id ) }
-											/>
+											<div style={ { display: 'flex', alignItems: 'center', gap: 6 } }>
+												<Button
+													variant="secondary"
+													size="small"
+													onClick={ () => {
+														try {
+															window.sessionStorage.setItem( 'aime_content_bridge', JSON.stringify( {
+																topic: kw.keyword,
+																keywords: [ kw.keyword ],
+																serp_outline_context: kw.intent ? `Search intent: ${ kw.intent }` : '',
+															} ) );
+														} catch ( e ) { /* ignore */ }
+														window.location.href = `${ menuUrl( 'content' ) }#new-article`;
+													} }
+												>
+													{ __( 'Write →', 'ai-marketing-expert' ) }
+												</Button>
+												<Button
+													icon={ trash }
+													isDestructive
+													label={ __( 'Delete', 'ai-marketing-expert' ) }
+													onClick={ () => setConfirmDelete( kw.id ) }
+												/>
+											</div>
 										</td>
 									</tr>
 								) ) }

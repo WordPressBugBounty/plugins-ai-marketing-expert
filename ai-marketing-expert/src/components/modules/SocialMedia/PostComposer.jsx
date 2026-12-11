@@ -30,6 +30,7 @@ const PostComposer = ( { id, onBack, onNavigate } ) => {
 		ai_generated: false,
 	} );
 	const [ captionLoading, setCaptionLoading ] = useState( false );
+	const [ previewPlatform, setPreviewPlatform ] = useState( '' );
 	const [ hashtagsLoading, setHashtagsLoading ] = useState( false );
 	const [ imageGenerating, setImageGenerating ] = useState( false );
 	const [ savingLoading, setSavingLoading ] = useState( false );
@@ -347,6 +348,7 @@ const PostComposer = ( { id, onBack, onNavigate } ) => {
 		setImageGenerating( true );
 		slowWarning.start();
 		try {
+			if ( ! window.aimeSDK?.hasSlot?.( 'social.page.repurpose' ) ) { toast( __( 'AI Social Image Generation is available in AI Marketing Expert Pro.', 'ai-marketing-expert' ), 'info' ); setImageGenerating( false ); slowWarning.stop(); return; }
 			const res = await post( '/social/ai/generate-image', {
 				content: form.content,
 				prompt: aiTopic,
@@ -782,46 +784,87 @@ const PostComposer = ( { id, onBack, onNavigate } ) => {
 						<AiNotice />
 					</Card>
 
-					{ /* Preview Card */ }
-					{ form.content && (
-						<Card title={ __( 'Preview', 'ai-marketing-expert' ) } className="aime-preview-card" style={ { marginTop: 16 } }>
-							<div style={ {
-								padding: 16, borderRadius: 8,
-								background: 'var(--aime-bg-alt, #f9f9f9)',
-								fontSize: 14, lineHeight: 1.6,
-								wordBreak: 'break-word',
-							} }>
-								{ selectedAccount && (
-									<div style={ { display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12 } }>
-										{ selectedAccount.avatar_url ? (
-											<img src={ selectedAccount.avatar_url } alt="" style={ { width: 32, height: 32, borderRadius: '50%' } } />
+					{ /* Live Platform Mockup Preview (Facebook / Instagram / LinkedIn) */ }
+					<Card
+						title={ __( 'Live Platform Preview', 'ai-marketing-expert' ) }
+						className="aime-preview-card"
+						style={ { marginTop: 16 } }
+						actions={
+							<div className="aime-social-preview-tabs" role="tablist">
+								{ [
+									{ key: 'facebook',  label: 'Facebook' },
+									{ key: 'instagram', label: 'Instagram' },
+									{ key: 'linkedin',  label: 'LinkedIn' },
+								].map( ( tab ) => {
+									const activePlat = previewPlatform || ( [ 'facebook', 'instagram', 'linkedin' ].includes( platform ) ? platform : 'facebook' );
+									return (
+										<button
+											key={ tab.key }
+											type="button"
+											role="tab"
+											aria-selected={ activePlat === tab.key }
+											className={ `aime-social-preview-tab${ activePlat === tab.key ? ' is-active' : '' }` }
+											onClick={ () => setPreviewPlatform( tab.key ) }
+										>
+											{ tab.label }
+										</button>
+									);
+								} ) }
+							</div>
+						}
+					>
+						{ ( () => {
+							const activePlat = previewPlatform || ( [ 'facebook', 'instagram', 'linkedin' ].includes( platform ) ? platform : 'facebook' );
+							const authorName = selectedAccount?.name || __( 'Your Brand Page', 'ai-marketing-expert' );
+							const bodyText = form.content || __( 'Start typing your post caption to preview how it will appear in the feed…', 'ai-marketing-expert' );
+							return (
+								<div className={ `aime-social-mockup aime-social-mockup--${ activePlat }` }>
+									<div className="aime-social-mockup__head">
+										{ selectedAccount?.avatar_url ? (
+											<img src={ selectedAccount.avatar_url } alt="" className="aime-social-mockup__avatar" />
 										) : (
-											<div style={ { width: 32, height: 32, borderRadius: '50%', background: '#1B5E20', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 700 } }>
-												{ ( selectedAccount.name || '?' ).charAt( 0 ) }
+											<div className="aime-social-mockup__avatar aime-social-mockup__avatar--fallback">
+												{ authorName.charAt( 0 ).toUpperCase() }
 											</div>
 										) }
 										<div>
-											<div style={ { fontWeight: 600, fontSize: 13 } }>{ selectedAccount.name }</div>
-											<div style={ { fontSize: 11, color: 'var(--aime-text-muted)' } }>{ platform }</div>
+											<div className="aime-social-mockup__name">{ authorName }</div>
+											<div className="aime-social-mockup__meta">
+												{ activePlat === 'linkedin' ? __( 'Company Page · Just now', 'ai-marketing-expert' ) : __( 'Just now · Public', 'ai-marketing-expert' ) }
+											</div>
 										</div>
 									</div>
-								) }
-								<div>{ form.content }</div>
-								{ form.hashtags && (
-									<div style={ { marginTop: 10, color: '#1B5E20', fontSize: 13 } }>
-										{ form.hashtags }
+
+									{ activePlat === 'instagram' && form.media_urls.length > 0 && (
+										<div className="aime-social-mockup__media">
+											<img src={ form.media_urls[ 0 ] } alt="" />
+										</div>
+									) }
+
+									<div className={ `aime-social-mockup__body${ ! form.content ? ' is-placeholder' : '' }` }>
+										{ activePlat === 'instagram' && <strong>{ authorName } </strong> }
+										{ bodyText }
 									</div>
-								) }
-								{ form.media_urls.length > 0 && (
-									<div style={ { display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' } }>
-										{ form.media_urls.map( ( url, i ) => (
-											<img key={ i } src={ url } alt="" style={ { width: 60, height: 60, objectFit: 'cover', borderRadius: 6 } } />
-										) ) }
+
+									{ form.hashtags && (
+										<div className="aime-social-mockup__tags">{ form.hashtags }</div>
+									) }
+
+									{ activePlat !== 'instagram' && form.media_urls.length > 0 && (
+										<div className="aime-social-mockup__media">
+											<img src={ form.media_urls[ 0 ] } alt="" />
+										</div>
+									) }
+
+									<div className="aime-social-mockup__bar" aria-hidden="true">
+										<span>{ __( 'Like', 'ai-marketing-expert' ) }</span>
+										<span>{ __( 'Comment', 'ai-marketing-expert' ) }</span>
+										<span>{ activePlat === 'linkedin' ? __( 'Repost', 'ai-marketing-expert' ) : __( 'Share', 'ai-marketing-expert' ) }</span>
 									</div>
-								) }
-							</div>
-						</Card>
-					) }
+								</div>
+							);
+						} )() }
+					</Card>
 				</div>
 			</div>
 		</div>

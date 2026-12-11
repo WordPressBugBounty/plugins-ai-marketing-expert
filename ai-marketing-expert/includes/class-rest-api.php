@@ -351,6 +351,23 @@ class RestApi {
 			)
 		);
 
+		// POST /aime/v1/ai/connections/{id}/reset-health - Manually clear cooldown/rate-limit state.
+		register_rest_route(
+			$namespace,
+			'/ai/connections/(?P<id>[a-z0-9_]+)/reset-health',
+			array(
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => array( $this, 'reset_ai_connection_health' ),
+				'permission_callback' => array( $this, 'admin_permission_check' ),
+				'args'                => array(
+					'id' => array(
+						'required'          => true,
+						'sanitize_callback' => 'sanitize_key',
+					),
+				),
+			)
+		);
+
 		register_rest_route(
 			$namespace,
 			'/ai/connections/(?P<id>[a-z0-9_]+)/move',
@@ -687,7 +704,7 @@ class RestApi {
 			}
 		}
 
-		$test = ImapBounceService::test_connection( $params );
+		$test = apply_filters( 'aime_test_imap_connection', array( 'success' => false, 'message' => __( 'IMAP Bounce Detection is available in AI Marketing Expert Pro.', 'ai-marketing-expert' ) ), $params );
 
 		return new \WP_REST_Response( $test, $test['success'] ? 200 : 400 );
 	}
@@ -1036,7 +1053,11 @@ class RestApi {
 	 */
 	public function get_dashboard_stats( \WP_REST_Request $request ): \WP_REST_Response {
 		$stats = array(
-			'modules' => array(),
+			'modules'         => array(),
+			'needs_attention' => $this->get_dashboard_needs_attention(),
+			'growth'          => $this->get_dashboard_growth(),
+			'ai_usage'        => $this->get_dashboard_ai_usage(),
+			'funnel'          => $this->get_dashboard_funnel(),
 		);
 
 		// Collect stats from each active module.
@@ -1048,6 +1069,400 @@ class RestApi {
 		}
 
 		return new \WP_REST_Response( $stats );
+	}
+
+	/**
+	 * Helper: check if a prefixed database table exists.
+	 *
+	 * @param string $table Full table name including prefix.
+	 * @return bool
+	 */
+	private function dashboard_table_exists( string $table ): bool {
+		global $wpdb;
+		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+		return $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ) === $table;
+	}
+
+	/**
+	 * Actionable "Needs Attention" items across modules for the Overview Dashboard.
+	 *
+	 * @return array[]
+	 */
+	private function get_dashboard_needs_attention(): array {
+		$cache_key = self::build_cache_key( 'dashboard_needs_attention', array() );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$p     = $wpdb->prefix;
+		$items = array();
+		$d30   = gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
+		$d7    = gmdate( 'Y-m-d H:i:s', time() - 7 * DAY_IN_SECONDS );
+
+		// 1. Failed social posts in last 30 days.
+		$social_table = $p . 'aime_social_posts';
+		if ( $this->dashboard_table_exists( $social_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$failed_social = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE status = %s AND created_at >= %s',
+					$social_table,
+					'failed',
+					$d30
+				)
+			);
+			if ( $failed_social > 0 ) {
+				$items[] = array(
+					'id'           => 'failed_social_posts',
+					'module'       => 'social',
+					'severity'     => 'error',
+					'count'        => $failed_social,
+					'title'        => sprintf(
+						/* translators: %d: number of failed social posts. */
+						_n( '%d social post failed to publish', '%d social posts failed to publish', $failed_social, 'ai-marketing-expert' ),
+						$failed_social
+					),
+					'description'  => __( 'Check your connected account tokens and retry failed posts.', 'ai-marketing-expert' ),
+					'page'         => 'social',
+					'hash'         => '#posts',
+					'action_label' => __( 'Review posts', 'ai-marketing-expert' ),
+				);
+			}
+		}
+
+		// 2. Failed campaign emails in last 30 days.
+		$emails_table = $p . 'aime_campaign_emails';
+		if ( $this->dashboard_table_exists( $emails_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$failed_emails = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE status = %s AND created_at >= %s',
+					$emails_table,
+					'failed',
+					$d30
+				)
+			);
+			if ( $failed_emails > 0 ) {
+				$items[] = array(
+					'id'           => 'failed_campaign_emails',
+					'module'       => 'email',
+					'severity'     => 'warning',
+					'count'        => $failed_emails,
+					'title'        => sprintf(
+						/* translators: %d: number of failed campaign emails. */
+						_n( '%d campaign email failed to deliver', '%d campaign emails failed to deliver', $failed_emails, 'ai-marketing-expert' ),
+						$failed_emails
+					),
+					'description'  => __( 'Verify your SMTP connection health and sender reputation.', 'ai-marketing-expert' ),
+					'page'         => 'email',
+					'hash'         => '#smtp',
+					'action_label' => __( 'Check SMTP', 'ai-marketing-expert' ),
+				);
+			}
+		}
+
+		// 3. Low SEO score articles (< 60) and unpublished drafts.
+		$articles_table = $p . 'aime_content_articles';
+		if ( $this->dashboard_table_exists( $articles_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$low_seo_articles = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE seo_score > 0 AND seo_score < %d',
+					$articles_table,
+					60
+				)
+			);
+			if ( $low_seo_articles > 0 ) {
+				$items[] = array(
+					'id'           => 'low_seo_articles',
+					'module'       => 'content',
+					'severity'     => 'warning',
+					'count'        => $low_seo_articles,
+					'title'        => sprintf(
+						/* translators: %d: number of articles with SEO score below 60. */
+						_n( '%d article has an SEO score below 60', '%d articles have an SEO score below 60', $low_seo_articles, 'ai-marketing-expert' ),
+						$low_seo_articles
+					),
+					'description'  => __( 'Optimize meta tags, headings, and keyword coverage before publishing.', 'ai-marketing-expert' ),
+					'page'         => 'content',
+					'hash'         => '#articles',
+					'action_label' => __( 'Optimize articles', 'ai-marketing-expert' ),
+				);
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$draft_articles = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE status = %s',
+					$articles_table,
+					'draft'
+				)
+			);
+			if ( $draft_articles > 0 ) {
+				$items[] = array(
+					'id'           => 'draft_articles',
+					'module'       => 'content',
+					'severity'     => 'info',
+					'count'        => $draft_articles,
+					'title'        => sprintf(
+						/* translators: %d: number of draft articles. */
+						_n( '%d draft article waiting to publish', '%d draft articles waiting to publish', $draft_articles, 'ai-marketing-expert' ),
+						$draft_articles
+					),
+					'description'  => __( 'Review and publish or schedule your ready drafts to WordPress.', 'ai-marketing-expert' ),
+					'page'         => 'content',
+					'hash'         => '#articles',
+					'action_label' => __( 'View drafts', 'ai-marketing-expert' ),
+				);
+			}
+		}
+
+		// 4. Low SEO audit pages (< 60).
+		$audits_table = $p . 'aime_seo_audits';
+		if ( $this->dashboard_table_exists( $audits_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$low_audits = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE overall_score > 0 AND overall_score < %d',
+					$audits_table,
+					60
+				)
+			);
+			if ( $low_audits > 0 ) {
+				$items[] = array(
+					'id'           => 'low_seo_audits',
+					'module'       => 'seo',
+					'severity'     => 'warning',
+					'count'        => $low_audits,
+					'title'        => sprintf(
+						/* translators: %d: number of audited pages with score below 60. */
+						_n( '%d audited page scored below 60 in SEO', '%d audited pages scored below 60 in SEO', $low_audits, 'ai-marketing-expert' ),
+						$low_audits
+					),
+					'description'  => __( 'Fix on-page SEO warnings to lift organic rankings.', 'ai-marketing-expert' ),
+					'page'         => 'seo',
+					'hash'         => '#audit',
+					'action_label' => __( 'Open audit', 'ai-marketing-expert' ),
+				);
+			}
+		}
+
+		// 5. Recent chatbot leads captured in last 7 days.
+		$chat_table = $p . 'aime_chatbot_conversations';
+		if ( $this->dashboard_table_exists( $chat_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$recent_leads = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					'SELECT COUNT(*) FROM %i WHERE lead_captured = 1 AND created_at >= %s',
+					$chat_table,
+					$d7
+				)
+			);
+			if ( $recent_leads > 0 ) {
+				$items[] = array(
+					'id'           => 'recent_chatbot_leads',
+					'module'       => 'chatbot',
+					'severity'     => 'info',
+					'count'        => $recent_leads,
+					'title'        => sprintf(
+						/* translators: %d: number of chatbot leads captured in the last 7 days. */
+						_n( '%d new chatbot lead in the last 7 days', '%d new chatbot leads in the last 7 days', $recent_leads, 'ai-marketing-expert' ),
+						$recent_leads
+					),
+					'description'  => __( 'Follow up with warm visitors while their interest is fresh.', 'ai-marketing-expert' ),
+					'page'         => 'chatbot',
+					'hash'         => '#conversations',
+					'action_label' => __( 'View leads', 'ai-marketing-expert' ),
+				);
+			}
+		}
+
+		wp_cache_set( $cache_key, $items, self::CACHE_GROUP, 60 );
+		return $items;
+	}
+
+	/**
+	 * Period-over-period growth (last 30d vs previous 30d) for key metrics.
+	 *
+	 * @return array<string, array>
+	 */
+	private function get_dashboard_growth(): array {
+		$cache_key = self::build_cache_key( 'dashboard_growth', array() );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$p      = $wpdb->prefix;
+		$now    = time();
+		$cur    = gmdate( 'Y-m-d H:i:s', $now - 30 * DAY_IN_SECONDS );
+		$prev   = gmdate( 'Y-m-d H:i:s', $now - 60 * DAY_IN_SECONDS );
+
+		$defs = array(
+			'subscribers'   => array( 'table' => 'aime_subscribers', 'where' => '' ),
+			'emails_sent'   => array( 'table' => 'aime_campaign_emails', 'where' => "status = 'sent'" ),
+			'articles'      => array( 'table' => 'aime_content_articles', 'where' => '' ),
+			'conversations' => array( 'table' => 'aime_chatbot_conversations', 'where' => '' ),
+			'leads'         => array( 'table' => 'aime_chatbot_conversations', 'where' => 'lead_captured = 1' ),
+			'social_posts'  => array( 'table' => 'aime_social_posts', 'where' => '' ),
+			'audits'        => array( 'table' => 'aime_seo_audits', 'where' => '' ),
+		);
+
+		$growth = array();
+		foreach ( $defs as $key => $def ) {
+			$table = $p . $def['table'];
+			if ( ! $this->dashboard_table_exists( $table ) ) {
+				$growth[ $key ] = array( 'current' => 0, 'previous' => 0, 'percent' => null, 'direction' => 'flat' );
+				continue;
+			}
+
+			$extra = ! empty( $def['where'] ) ? 'AND ' . $def['where'] : '';
+			// phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$current_count = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM %i WHERE created_at >= %s {$extra}",
+					$table,
+					$cur
+				)
+			);
+			$prev_count = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM %i WHERE created_at >= %s AND created_at < %s {$extra}",
+					$table,
+					$prev,
+					$cur
+				)
+			);
+			// phpcs:enable
+
+			$percent   = null;
+			$direction = 'flat';
+			if ( $prev_count > 0 ) {
+				$percent   = round( ( ( $current_count - $prev_count ) / $prev_count ) * 100 );
+				$direction = $percent > 0 ? 'up' : ( $percent < 0 ? 'down' : 'flat' );
+			} elseif ( $current_count > 0 ) {
+				$percent   = 100;
+				$direction = 'up';
+			}
+
+			$growth[ $key ] = array(
+				'current'   => $current_count,
+				'previous'  => $prev_count,
+				'percent'   => $percent,
+				'direction' => $direction,
+			);
+		}
+
+		wp_cache_set( $cache_key, $growth, self::CACHE_GROUP, 60 );
+		return $growth;
+	}
+
+	/**
+	 * 30-day AI token & estimated cost summary for the Overview Dashboard.
+	 *
+	 * @return array
+	 */
+	private function get_dashboard_ai_usage(): array {
+		$empty = array(
+			'calls'             => 0,
+			'successes'         => 0,
+			'failures'          => 0,
+			'total_tokens'      => 0,
+			'prompt_tokens'     => 0,
+			'completion_tokens' => 0,
+			'estimated_cost'    => 0.0,
+			'cost_is_partial'   => false,
+			'top_model'         => '',
+			'top_provider'      => '',
+		);
+
+		if ( ! class_exists( __NAMESPACE__ . '\UsageTracker' ) ) {
+			return $empty;
+		}
+
+		if ( ! $this->dashboard_table_exists( UsageTracker::table() ) ) {
+			return $empty;
+		}
+
+		$summary = UsageTracker::get_summary( 30 );
+		$totals  = $summary['totals'] ?? array();
+		$top     = ! empty( $summary['by_model'][0] ) ? $summary['by_model'][0] : array();
+
+		return array(
+			'calls'             => (int) ( $totals['calls'] ?? 0 ),
+			'successes'         => (int) ( $totals['successes'] ?? 0 ),
+			'failures'          => (int) ( $totals['failures'] ?? 0 ),
+			'total_tokens'      => (int) ( $totals['prompt_tokens'] ?? 0 ) + (int) ( $totals['completion_tokens'] ?? 0 ),
+			'prompt_tokens'     => (int) ( $totals['prompt_tokens'] ?? 0 ),
+			'completion_tokens' => (int) ( $totals['completion_tokens'] ?? 0 ),
+			'estimated_cost'    => (float) ( $totals['estimated_cost'] ?? 0.0 ),
+			'cost_is_partial'   => ! empty( $totals['cost_is_partial'] ),
+			'top_model'         => (string) ( $top['model'] ?? '' ),
+			'top_provider'      => (string) ( $top['provider'] ?? '' ),
+		);
+	}
+
+	/**
+	 * 30-day cross-module marketing funnel (Chatbot -> Leads -> Subscribers -> Opens).
+	 *
+	 * @return array
+	 */
+	private function get_dashboard_funnel(): array {
+		$cache_key = self::build_cache_key( 'dashboard_funnel', array() );
+		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false !== $cached ) {
+			return $cached;
+		}
+
+		global $wpdb;
+		$p   = $wpdb->prefix;
+		$d30 = gmdate( 'Y-m-d H:i:s', time() - 30 * DAY_IN_SECONDS );
+
+		$funnel = array(
+			'chatbot_visitors' => 0,
+			'leads_captured'   => 0,
+			'new_subscribers'  => 0,
+			'emails_sent'      => 0,
+			'emails_opened'    => 0,
+		);
+
+		$chat_table = $p . 'aime_chatbot_conversations';
+		if ( $this->dashboard_table_exists( $chat_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$funnel['chatbot_visitors'] = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(DISTINCT visitor_id) FROM %i WHERE created_at >= %s', $chat_table, $d30 )
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$funnel['leads_captured'] = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE lead_captured = 1 AND created_at >= %s', $chat_table, $d30 )
+			);
+		}
+
+		$sub_table = $p . 'aime_subscribers';
+		if ( $this->dashboard_table_exists( $sub_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$funnel['new_subscribers'] = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s AND created_at >= %s', $sub_table, 'subscribed', $d30 )
+			);
+		}
+
+		$emails_table = $p . 'aime_campaign_emails';
+		if ( $this->dashboard_table_exists( $emails_table ) ) {
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$funnel['emails_sent'] = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s AND created_at >= %s', $emails_table, 'sent', $d30 )
+			);
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+			$funnel['emails_opened'] = (int) $wpdb->get_var(
+				$wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE status = %s AND is_open = 1 AND created_at >= %s', $emails_table, 'sent', $d30 )
+			);
+		}
+
+		wp_cache_set( $cache_key, $funnel, self::CACHE_GROUP, 60 );
+		return $funnel;
 	}
 
 	/**
@@ -1352,6 +1767,18 @@ class RestApi {
 	 * @param \WP_REST_Request $request Request object.
 	 * @return \WP_REST_Response
 	 */
+	/**
+	 * POST /ai/connections/{id}/reset-health - Clear cooldown or rate-limit pause.
+	 */
+	public function reset_ai_connection_health( \WP_REST_Request $request ): \WP_REST_Response {
+		$id = sanitize_key( (string) $request->get_param( 'id' ) );
+		AiProvider::reset_connection_health( $id );
+		return new \WP_REST_Response( array(
+			'cleared' => true,
+			'message' => __( 'Provider cooldown cleared.', 'ai-marketing-expert' ),
+		) );
+	}
+
 	public function test_ai_connection( \WP_REST_Request $request ): \WP_REST_Response {
 		$id = $request->get_param( 'id' );
 

@@ -1,8 +1,8 @@
 /**
- * Dashboard home page - aggregated analytics from all modules.
+ * Dashboard home page - executive command center aggregating all modules.
  */
 
-import { useState, useEffect } from '@wordpress/element';
+import { useState, useEffect, useMemo } from '@wordpress/element';
 import { __, _n, sprintf } from '@wordpress/i18n';
 import { Button } from '@aime/wp-components';
 import {
@@ -12,7 +12,6 @@ import {
 } from 'recharts';
 
 import Card from '../../common/Card';
-import ArcGauge from '../../common/ArcGauge';
 import Loader from '../../common/Loader';
 import Notice from '../../common/Notice';
 import EmptyState from '../../common/EmptyState';
@@ -21,59 +20,153 @@ import { apiGet } from '../../../utils/api';
 import { menuUrl } from '../../../utils/menuUrl';
 
 /**
- * Room wayfinding colours.
- *
- * These MUST match the --aime-room-* tokens in src/styles/global.scss and the
- * [data-module] accent themes above them. The Overview is a launchpad: a bar,
- * line or stripe standing for Email has to be the same colour the Email module
- * paints itself, or the dashboard sends people to the wrong door.
- *
- * Literal hex rather than var() because Recharts writes stroke/fill as SVG
- * presentation attributes, where custom properties do not resolve.
+ * Room wayfinding colours matching --aime-room-* tokens in src/styles/global.scss.
  */
 const ROOM = {
-	email:   '#BE123C',
-	content: '#4338CA',
-	seo:     '#B45309',
-	chatbot: '#7C3AED',
-	social:  '#0E7490',
-
-	/*
-	 * Workflow Automation is not a sixth room — the stylesheet has no
-	 * `[data-module="workflow-automation"]` accent, and inventing one here would
-	 * put a colour on the page that no other surface in the plugin can match.
-	 * It runs the other five, so it takes the house green: the corridor colour,
-	 * not a room colour.
-	 */
+	email:    '#BE123C',
+	content:  '#4338CA',
+	seo:      '#B45309',
+	chatbot:  '#7C3AED',
+	social:   '#0E7490',
 	workflow: '#1B5E20',
 };
 
-// Chart chrome, tinted to the green canvas instead of a cool blue-grey.
-const CHART_GRID = '#eaf2ea';
-const CHART_TICK = '#5f7562';
-const CHART_CURSOR = '#8fa893';
+const CHART_GRID   = '#e7efe8';
+const CHART_TICK   = '#4b614e';
+const CHART_CURSOR = '#7c9a80';
 
-// Draw order for the stacked activity chart. Fixed rather than derived, so a
-// band never swaps position between two renders of the same data.
 const SERIES = [ 'email', 'content', 'seo', 'chatbot', 'social' ];
-
-/**
- * Ranges the activity endpoint will actually honour.
- *
- * The REST route clamps `days` to 7–90, so offering a year would be a control
- * that silently returns three months. Every option here is a range the server
- * can really answer.
- */
 const RANGES = [ 7, 30, 90 ];
 
+const PROVIDER_LABELS = {
+	google_ai:  'Google AI',
+	gemini:     'Google AI',
+	openai:     'OpenAI',
+	anthropic:  'Anthropic',
+	claude:     'Anthropic',
+	openrouter: 'OpenRouter',
+	deepseek:   'DeepSeek',
+	groq:       'Groq',
+};
+
+const formatProviderName = ( raw ) => {
+	if ( ! raw ) return '';
+	const key = String( raw ).toLowerCase();
+	if ( PROVIDER_LABELS[ key ] ) return PROVIDER_LABELS[ key ];
+	return key.replace( /[_-]+/g, ' ' ).replace( /\b\w/g, ( c ) => c.toUpperCase() );
+};
+
+const formatCompactTokens = ( n ) => {
+	const num = Number( n || 0 );
+	if ( num >= 1000000 ) return `${ ( num / 1000000 ).toFixed( 2 ) }M`;
+	if ( num >= 1000 ) return `${ ( num / 1000 ).toFixed( 1 ) }K`;
+	return num.toLocaleString();
+};
+
+const formatAxisTick = ( value ) => {
+	const num = Number( value || 0 );
+	if ( num >= 1000000 ) {
+		const m = num / 1000000;
+		return `${ Number.isInteger( m ) ? m : m.toFixed( 1 ).replace( /\.0$/, '' ) }M`;
+	}
+	if ( num >= 1000 ) {
+		const k = num / 1000;
+		return `${ Number.isInteger( k ) ? k : k.toFixed( 1 ).replace( /\.0$/, '' ) }K`;
+	}
+	return String( Math.round( num ) );
+};
+
+const formatUsd = ( amount, partial = false ) => {
+	const val = Number( amount || 0 );
+	if ( val === 0 && ! partial ) return '$0.00';
+	const formatted = val > 0 && val < 0.01 ? '<$0.01' : `$${ val.toFixed( 2 ) }`;
+	return partial ? `${ formatted }+` : formatted;
+};
+
 /**
- * Activity chart tooltip.
- *
- * Recharts' default tooltip is an unstyled white box that ignores the card
- * language around it, and on a stacked chart it lists the series bottom-up —
- * the reverse of the order they are painted, so the colour you are pointing at
- * is never the row your eye lands on first. This reverses the payload and adds
- * the total, which is the number a stack is actually asking you to read.
+ * Micro SVG sparkline for executive KPI cards.
+ * Renders a crisp, smooth trend line with a soft vertical fill gradient.
+ */
+const MicroSparkline = ( { values = [], color = '#1B5E20', id = 'spark' } ) => {
+	const points = Array.isArray( values ) && values.length >= 2 ? values : [ 0, 0, 0, 0, 0 ];
+	const width = 92;
+	const height = 30;
+	const padY = 4;
+	const max = Math.max( ...points, 1 );
+	const min = Math.min( ...points, 0 );
+	const span = Math.max( max - min, 1 );
+
+	const coords = points.map( ( v, i ) => {
+		const x = ( i / Math.max( 1, points.length - 1 ) ) * width;
+		const y = height - padY - ( ( v - min ) / span ) * ( height - padY * 2 );
+		return [ Number( x.toFixed( 1 ) ), Number( y.toFixed( 1 ) ) ];
+	} );
+
+	const linePath = coords
+		.map( ( [ x, y ], idx ) => ( idx === 0 ? `M${ x },${ y }` : `L${ x },${ y }` ) )
+		.join( ' ' );
+	const areaPath = `${ linePath } L${ width },${ height } L0,${ height } Z`;
+	const hasSignal = points.some( ( v ) => v > 0 );
+
+	return (
+		<svg
+			className="aime-kpi-spark"
+			width={ width }
+			height={ height }
+			viewBox={ `0 0 ${ width } ${ height }` }
+			aria-hidden="true"
+		>
+			<defs>
+				<linearGradient id={ `aime-spark-${ id }` } x1="0" y1="0" x2="0" y2="1">
+					<stop offset="0%" stopColor={ color } stopOpacity={ hasSignal ? 0.22 : 0.06 } />
+					<stop offset="100%" stopColor={ color } stopOpacity={ 0 } />
+				</linearGradient>
+			</defs>
+			<path d={ areaPath } fill={ `url(#aime-spark-${ id })` } />
+			<path
+				d={ linePath }
+				fill="none"
+				stroke={ hasSignal ? color : '#b8c9ba' }
+				strokeWidth="1.75"
+				strokeLinecap="round"
+				strokeLinejoin="round"
+			/>
+		</svg>
+	);
+};
+
+/**
+ * Compact period-over-period growth pill (+12% ▲ / -4% ▼).
+ * Never displays a misleading upward percentage when the displayed figure is 0.
+ */
+const GrowthPill = ( { metric, hideWhenZeroValue = false, currentDisplayValue = null } ) => {
+	if ( ! metric || metric.percent === null || metric.percent === undefined ) {
+		return null;
+	}
+	if ( hideWhenZeroValue && Number( currentDisplayValue || 0 ) === 0 ) {
+		return null;
+	}
+	const dir = metric.direction || 'flat';
+	const arrow = dir === 'up' ? '▲' : dir === 'down' ? '▼' : '•';
+	const sign = metric.percent > 0 ? '+' : '';
+	return (
+		<span
+			className={ `aime-kpi-trend aime-kpi-trend--${ dir }` }
+			title={ sprintf(
+				/* translators: 1: current 30-day count, 2: previous 30-day count. */
+				__( 'Last 30d: %1$s vs previous 30d: %2$s', 'ai-marketing-expert' ),
+				Number( metric.current || 0 ).toLocaleString(),
+				Number( metric.previous || 0 ).toLocaleString()
+			) }
+		>
+			<span className="aime-kpi-trend__arrow" aria-hidden="true">{ arrow }</span>
+			{ `${ sign }${ metric.percent }%` }
+		</span>
+	);
+};
+
+/**
+ * Custom Recharts tooltip listing active series top-down with total.
  */
 const ActivityTooltip = ( { active, payload, label } ) => {
 	if ( ! active || ! payload?.length ) {
@@ -94,76 +187,100 @@ const ActivityTooltip = ( { active, payload, label } ) => {
 					</li>
 				) ) }
 			</ul>
-			<div className="aime-chart-tooltip__total">
-				<span>{ __( 'Total', 'ai-marketing-expert' ) }</span>
-				<span>{ total.toLocaleString() }</span>
-			</div>
+			{ payload.length > 1 && (
+				<div className="aime-chart-tooltip__total">
+					<span>{ __( 'Total', 'ai-marketing-expert' ) }</span>
+					<span>{ total.toLocaleString() }</span>
+				</div>
+			) }
 		</div>
 	);
 };
 
 /**
- * Stacked activity chart.
- *
- * Five separate lines answered "how is each module trending" and nothing else;
- * at the density this data arrives in they mostly crossed each other. Stacked
- * bands answer the question the dashboard is actually for — is anything
- * happening, and which room is driving it — and the height of the stack is
- * legible from across the room in a way five 2px strokes never were.
+ * Multi-series marketing activity chart supporting optional single-module focus.
  */
-const ActivityChart = ( { data, labels, height = 300 } ) => (
-	<ResponsiveContainer width="100%" height={ height }>
-		<AreaChart data={ data } margin={ { top: 8, right: 8, left: -12, bottom: 0 } }>
-			<defs>
-				{ SERIES.map( ( key ) => (
-					<linearGradient key={ key } id={ `aime-area-${ key }` } x1="0" y1="0" x2="0" y2="1">
-						<stop offset="0%" stopColor={ ROOM[ key ] } stopOpacity={ 0.5 } />
-						<stop offset="100%" stopColor={ ROOM[ key ] } stopOpacity={ 0.12 } />
-					</linearGradient>
-				) ) }
-			</defs>
-			{ /* Horizontal rules only. Vertical ones fence the bands into columns
-			     and fight the shape the stack is drawing. */ }
-			<CartesianGrid vertical={ false } stroke={ CHART_GRID } />
-			<XAxis
-				dataKey="date"
-				tickLine={ false }
-				axisLine={ false }
-				minTickGap={ 28 }
-				tick={ { fontSize: 11, fill: CHART_TICK } }
+const ActivityChart = ( { data, labels, activeSeries, useSqrtScale = false, height = 270 } ) => {
+	const visibleKeys = activeSeries ? [ activeSeries ] : SERIES;
+
+	const renderNonZeroDot = ( key ) => ( props ) => {
+		const { cx, cy, payload, index } = props;
+		if ( ! Number.isFinite( cx ) || ! Number.isFinite( cy ) ) {
+			return null;
+		}
+		const val = Number( payload?.[ key ] || 0 );
+		if ( val <= 0 ) {
+			return null;
+		}
+		return (
+			<circle
+				key={ `${ key }-dot-${ index }` }
+				cx={ cx }
+				cy={ cy }
+				r={ 2.5 }
+				fill={ ROOM[ key ] }
+				stroke="#ffffff"
+				strokeWidth={ 1.25 }
 			/>
-			<YAxis
-				allowDecimals={ false }
-				tickLine={ false }
-				axisLine={ false }
-				width={ 44 }
-				tick={ { fontSize: 11, fill: CHART_TICK } }
-			/>
-			<Tooltip
-				content={ <ActivityTooltip /> }
-				cursor={ { stroke: CHART_CURSOR, strokeDasharray: '3 3' } }
-			/>
-			{ SERIES.map( ( key ) => (
-				<Area
-					key={ key }
-					type="monotone"
-					dataKey={ key }
-					name={ labels[ key ] }
-					stackId="activity"
-					stroke={ ROOM[ key ] }
-					strokeWidth={ 1.5 }
-					fill={ `url(#aime-area-${ key })` }
-					activeDot={ { r: 3, strokeWidth: 0 } }
+		);
+	};
+
+	return (
+		<ResponsiveContainer width="100%" height={ height }>
+			<AreaChart data={ data } margin={ { top: 10, right: 12, left: 2, bottom: 0 } }>
+				<defs>
+					{ SERIES.map( ( key ) => (
+						<linearGradient key={ key } id={ `aime-area-${ key }` } x1="0" y1="0" x2="0" y2="1">
+							<stop offset="0%" stopColor={ ROOM[ key ] } stopOpacity={ activeSeries ? 0.34 : 0.42 } />
+							<stop offset="100%" stopColor={ ROOM[ key ] } stopOpacity={ 0.04 } />
+						</linearGradient>
+					) ) }
+				</defs>
+				<CartesianGrid vertical={ false } stroke={ CHART_GRID } strokeDasharray="3 3" />
+				<XAxis
+					dataKey="date"
+					tickLine={ false }
+					axisLine={ false }
+					minTickGap={ 26 }
+					tick={ { fontSize: 11, fill: CHART_TICK } }
 				/>
-			) ) }
-		</AreaChart>
-	</ResponsiveContainer>
-);
+				<YAxis
+					scale={ useSqrtScale ? 'sqrt' : 'auto' }
+					domain={ [ 0, 'auto' ] }
+					allowDecimals={ false }
+					tickLine={ false }
+					axisLine={ false }
+					width={ 46 }
+					tickFormatter={ formatAxisTick }
+					tick={ { fontSize: 11, fill: CHART_TICK } }
+				/>
+				<Tooltip
+					content={ <ActivityTooltip /> }
+					cursor={ { stroke: CHART_CURSOR, strokeDasharray: '3 3' } }
+				/>
+				{ visibleKeys.map( ( key ) => (
+					<Area
+						key={ key }
+						type="monotone"
+						dataKey={ key }
+						name={ labels[ key ] }
+						stackId={ activeSeries ? undefined : 'activity' }
+						stroke={ ROOM[ key ] }
+						strokeWidth={ activeSeries ? 2 : 1.6 }
+						fill={ `url(#aime-area-${ key })` }
+						dot={ renderNonZeroDot( key ) }
+						activeDot={ { r: 4, strokeWidth: 1.5, stroke: '#ffffff' } }
+					/>
+				) ) }
+			</AreaChart>
+		</ResponsiveContainer>
+	);
+};
 
 const OverviewPage = () => {
-	const { loading, get } = useApi();
+	const { get, loading } = useApi();
 	const [ stats, setStats ] = useState( null );
-	const [ error, setError ] = useState( '' );
+	const [ error, setError ] = useState( null );
 	const [ aiProviderCount, setAiProviderCount ] = useState( null );
 	const [ smtpConnectionCount, setSmtpConnectionCount ] = useState( null );
 	const [ connectionsFailed, setConnectionsFailed ] = useState( false );
@@ -171,15 +288,14 @@ const OverviewPage = () => {
 	const [ trendsFailed, setTrendsFailed ] = useState( false );
 	const [ trendsLoading, setTrendsLoading ] = useState( true );
 	const [ rangeDays, setRangeDays ] = useState( 30 );
+	const [ activeSeries, setActiveSeries ] = useState( null );
+	const [ balancedScale, setBalancedScale ] = useState( true );
 
 	useEffect( () => {
 		loadStats();
 		loadConnectionCounts();
 	}, [] );
 
-	// The chart owns its own fetch because it is the only thing on the page
-	// with a control attached to it. Re-running the whole dashboard to change a
-	// date range would blank four cards that did not change.
 	useEffect( () => {
 		loadActivityTrends( rangeDays );
 	}, [ rangeDays ] );
@@ -200,10 +316,6 @@ const OverviewPage = () => {
 			const data = await get( '/dashboard/activity-trends', { days } );
 			setActivityTrends( Array.isArray( data ) ? data : [] );
 		} catch ( e ) {
-			// An empty array and a failed request look identical downstream, and
-			// the empty state for this chart says "Nothing has run yet." — which
-			// is a claim about the user's data, not about the request. Saying it
-			// when we never got an answer is worse than saying nothing.
 			setActivityTrends( [] );
 			setTrendsFailed( true );
 		} finally {
@@ -220,82 +332,56 @@ const OverviewPage = () => {
 		if ( aiResult.status === 'fulfilled' ) {
 			setAiProviderCount( Array.isArray( aiResult.value?.connections ) ? aiResult.value.connections.length : 0 );
 		}
-
 		if ( smtpResult.status === 'fulfilled' ) {
 			setSmtpConnectionCount( Array.isArray( smtpResult.value ) ? smtpResult.value.length : 0 );
 		}
-
-		// A lookup that never resolved leaves its count at null forever, which
-		// would pin the hero in its loading skin for the rest of the session.
-		// Record the failure so the page can settle without claiming to know
-		// what is or is not connected.
 		if ( aiResult.status === 'rejected' || smtpResult.status === 'rejected' ) {
 			setConnectionsFailed( true );
 		}
 	};
 
+	// Extract recent 14-point sparkline series per module from activityTrends.
+	const sparks = useMemo( () => {
+		const slice = activityTrends.slice( -14 );
+		const pick = ( key ) => slice.map( ( row ) => Number( row?.[ key ] || 0 ) );
+		return {
+			email:   pick( 'email' ),
+			content: pick( 'content' ),
+			seo:     pick( 'seo' ),
+			chatbot: pick( 'chatbot' ),
+		};
+	}, [ activityTrends ] );
+
+	const maxActivityVal = useMemo( () => {
+		const keys = activeSeries ? [ activeSeries ] : SERIES;
+		return activityTrends.reduce( ( peak, row ) => {
+			const total = keys.reduce( ( sum, k ) => sum + Number( row?.[ k ] || 0 ), 0 );
+			return Math.max( peak, total );
+		}, 0 );
+	}, [ activityTrends, activeSeries ] );
+
+	const hasHighSpike = maxActivityVal >= 100;
+	const useSqrtScale = hasHighSpike && balancedScale;
+
 	if ( loading && ! stats ) {
 		return <Loader variant="dashboard" text={ __( 'Loading dashboard…', 'ai-marketing-expert' ) } />;
 	}
 
-	const email    = stats?.modules?.[ 'email-marketing' ] || {};
-	const content  = stats?.modules?.[ 'content-generator' ] || {};
-	const chatbot  = stats?.modules?.chatbot || {};
-	const social   = stats?.modules?.[ 'social-media' ] || {};
-	const seo      = stats?.modules?.seo || {};
-	const workflow = stats?.modules?.[ 'workflow-automation' ] || {};
-	/* ------ First-run setup gate ------
-	 * A setup prompt is only honest when we actually know the answer. A count
-	 * of null means "not looked up yet" and a failed lookup means "unknown" —
-	 * neither is "not configured", so neither one earns a prompt. Telling
-	 * someone to connect a provider they already connected is worse than
-	 * saying nothing.
-	 */
-	const connectionsLoaded = connectionsFailed || ( aiProviderCount !== null && smtpConnectionCount !== null );
+	const email          = stats?.modules?.[ 'email-marketing' ] || {};
+	const content        = stats?.modules?.[ 'content-generator' ] || {};
+	const chatbot        = stats?.modules?.chatbot || {};
+	const social         = stats?.modules?.[ 'social-media' ] || {};
+	const seo            = stats?.modules?.seo || {};
+	const workflow       = stats?.modules?.[ 'workflow-automation' ] || {};
+	const needsAttention = Array.isArray( stats?.needs_attention ) ? stats.needs_attention : [];
+	const growth         = stats?.growth || {};
+	const aiUsage        = stats?.ai_usage || {};
+
+	const connectionsLoaded     = connectionsFailed || ( aiProviderCount !== null && smtpConnectionCount !== null );
 	const showAiProviderConnect = aiProviderCount === 0;
-	const showSmtpConnect = smtpConnectionCount === 0;
-	const showDashboardNotice = connectionsLoaded && ( showAiProviderConnect || showSmtpConnect );
-	const showDashboardHero = ! connectionsLoaded || showDashboardNotice;
-
-	// Nothing generated by AI works until a provider key exists, so this one
-	// gates the value of every other module and outranks the SMTP prompt.
-	const needsFirstSetup = showDashboardNotice && showAiProviderConnect;
-
-	/* ------ Hero copy ------
-	 * The hero only exists while something is unconfigured, so it should name
-	 * the thing that is unconfigured. Describing what a dashboard is, to
-	 * somebody already looking at the dashboard, spends the one piece of
-	 * prominent space on the page saying nothing.
-	 */
-	const heroCopy = ! connectionsLoaded
-		? {
-			title: __( 'Checking your setup…', 'ai-marketing-expert' ),
-			body: '',
-		}
-		: needsFirstSetup
-			? {
-				title: __( 'Add an AI provider key to switch the modules on.', 'ai-marketing-expert' ),
-				body: __( 'Articles, SEO suggestions, chat replies, and social posts are generated with your own API key, so no module produces output until one is connected. You can add several providers and set a fallback order later.', 'ai-marketing-expert' ),
-			}
-			: {
-				title: __( 'Connect an SMTP service to start sending email.', 'ai-marketing-expert' ),
-				body: __( 'Subscribers, campaigns, and automations are already stored on this site, but WordPress needs an SMTP connection to deliver them. Every other module works without it.', 'ai-marketing-expert' ),
-			};
-
-	/*
-	 * The band holds three gauges, and a gauge needs a bounded number — a count
-	 * has no full, so an arc drawn over one is decoration. Open rate is bounded
-	 * by definition. Lead capture rate is derived here rather than read from the
-	 * API because no endpoint returns it: it is the share of conversations the
-	 * bot turned into a lead, which is the only chatbot number that answers
-	 * "is this working" rather than "did this happen".
-	 */
-	const emailOpenRateValue = Math.max( 0, Math.min( Number( email.open_rate || 0 ), 100 ) );
-
-	const chatbotConversations = Number( chatbot.total_conversations || 0 );
-	const chatbotLeadRateValue = chatbotConversations > 0
-		? Math.max( 0, Math.min( ( Number( chatbot.leads_captured || 0 ) / chatbotConversations ) * 100, 100 ) )
-		: 0;
+	const showSmtpConnect       = smtpConnectionCount === 0;
+	const needsFirstSetup       = connectionsLoaded && showAiProviderConnect;
+	const showSetupBanner       = connectionsLoaded && ( showAiProviderConnect || showSmtpConnect );
 
 	const seriesLabels = {
 		email:   __( 'Email', 'ai-marketing-expert' ),
@@ -305,433 +391,427 @@ const OverviewPage = () => {
 		social:  __( 'Social', 'ai-marketing-expert' ),
 	};
 
-	/* ------ Module summary cards ------
-	 * `lead` is the module's health signal and renders as the card's big
-	 * number. `share` is the part-of-whole pair that used to need a whole
-	 * two-slice donut of its own — a stacked bar says the same thing in 8px of
-	 * height and reads at a glance across five cards, which five separate pie
-	 * charts never did. `stats` is the supporting detail.
-	 *
-	 * `activity` is the "has this room produced anything at all" test behind
-	 * the rooms-in-use gauge. It sums the module's own totals rather than a
-	 * single field, because a module counts as in use whether the user made
-	 * bots or conversations, keywords or audits.
-	 */
-	const modules = [
+	const avgSeoScore = Math.round( parseFloat( seo.avg_score || content.avg_seo_score || 0 ) );
+	const totalContacts = Number( email.total_contacts || 0 );
+	const publishedArticles = Number( content.published_articles || 0 );
+	const draftArticles = Number( content.draft_articles || 0 );
+	const chatbotLeads = Number( chatbot.leads_captured || 0 );
+	const chatbotConvos = Number( chatbot.total_conversations || 0 );
+
+	const kpiCards = [
+		{
+			key: 'subscribers',
+			label: __( 'Subscribers', 'ai-marketing-expert' ),
+			value: totalContacts.toLocaleString(),
+			sub: sprintf(
+				/* translators: 1: active contacts, 2: total campaigns. */
+				__( '%1$s active · %2$s campaigns', 'ai-marketing-expert' ),
+				Number( email.active_contacts || 0 ).toLocaleString(),
+				Number( email.total_campaigns || 0 ).toLocaleString()
+			),
+			metric: growth.subscribers,
+			rawVal: totalContacts,
+			spark: sparks.email,
+			color: ROOM.email,
+			href: menuUrl( 'email' ),
+		},
+		{
+			key: 'articles',
+			label: __( 'Published Articles', 'ai-marketing-expert' ),
+			value: publishedArticles.toLocaleString(),
+			sub: sprintf(
+				/* translators: 1: draft count, 2: avg SEO score. */
+				__( '%1$s drafts · %2$s%% avg SEO', 'ai-marketing-expert' ),
+				draftArticles.toLocaleString(),
+				Math.round( parseFloat( content.avg_seo_score || 0 ) )
+			),
+			metric: growth.articles,
+			rawVal: publishedArticles,
+			spark: sparks.content,
+			color: ROOM.content,
+			href: menuUrl( 'content' ),
+		},
+		{
+			key: 'seo',
+			label: __( 'Avg SEO Score', 'ai-marketing-expert' ),
+			value: `${ avgSeoScore }%`,
+			sub: sprintf(
+				/* translators: 1: total audits, 2: total keywords. */
+				__( '%1$s audits · %2$s keywords', 'ai-marketing-expert' ),
+				Number( seo.total_audits || 0 ).toLocaleString(),
+				Number( seo.total_keywords || 0 ).toLocaleString()
+			),
+			metric: growth.audits,
+			rawVal: Number( seo.total_audits || 0 ),
+			spark: sparks.seo,
+			color: ROOM.seo,
+			href: menuUrl( 'seo' ),
+		},
+		{
+			key: 'chatbot',
+			label: chatbotLeads > 0 ? __( 'Chatbot Leads', 'ai-marketing-expert' ) : __( 'Chatbot Chats', 'ai-marketing-expert' ),
+			value: ( chatbotLeads > 0 ? chatbotLeads : chatbotConvos ).toLocaleString(),
+			sub: sprintf(
+				/* translators: 1: conversations count, 2: bots count. */
+				__( '%1$s chats · %2$s bots', 'ai-marketing-expert' ),
+				chatbotConvos.toLocaleString(),
+				Number( chatbot.total_bots || 0 ).toLocaleString()
+			),
+			metric: chatbotLeads > 0 ? growth.leads : growth.conversations,
+			rawVal: chatbotLeads > 0 ? chatbotLeads : chatbotConvos,
+			spark: sparks.chatbot,
+			color: ROOM.chatbot,
+			href: menuUrl( 'chatbot' ),
+		},
+	];
+
+	const moduleDirectory = [
 		{
 			key: 'email',
 			title: __( 'Email Marketing', 'ai-marketing-expert' ),
 			color: ROOM.email,
 			href: menuUrl( 'email' ),
-			lead: {
-				label: __( 'Open Rate', 'ai-marketing-expert' ),
-				value: `${ parseFloat( email.open_rate || 0 ).toFixed( 1 ) }%`,
-			},
-			share: {
-				label: __( 'Active', 'ai-marketing-expert' ),
-				value: Number( email.active_contacts || 0 ),
-				restLabel: __( 'Unengaged', 'ai-marketing-expert' ),
-				totalLabel: __( 'Subscribers', 'ai-marketing-expert' ),
-				total: Number( email.total_contacts || 0 ),
-			},
-			stats: [
-				{ label: __( 'Campaigns', 'ai-marketing-expert' ), value: email.total_campaigns || 0 },
-				{ label: __( 'Emails Sent', 'ai-marketing-expert' ), value: email.emails_sent || 0 },
-				{ label: __( 'Automations', 'ai-marketing-expert' ), value: email.total_automations || 0 },
-			],
-			activity: Number( email.total_campaigns || 0 ) + Number( email.emails_sent || 0 ) + Number( email.total_contacts || 0 ),
+			summary: sprintf(
+				/* translators: 1: subscribers count, 2: open rate percentage. */
+				__( '%1$s subscribers · %2$s%% open rate · %3$s sent.', 'ai-marketing-expert' ),
+				totalContacts.toLocaleString(),
+				parseFloat( email.open_rate || 0 ).toFixed( 1 ),
+				Number( email.emails_sent || 0 ).toLocaleString()
+			),
 		},
 		{
 			key: 'content',
 			title: __( 'Content Generator', 'ai-marketing-expert' ),
 			color: ROOM.content,
 			href: menuUrl( 'content' ),
-			lead: {
-				label: __( 'Published', 'ai-marketing-expert' ),
-				value: content.published_articles || 0,
-			},
-			share: {
-				label: __( 'Published', 'ai-marketing-expert' ),
-				value: Number( content.published_articles || 0 ),
-				restLabel: __( 'Drafts', 'ai-marketing-expert' ),
-				totalLabel: __( 'Articles', 'ai-marketing-expert' ),
-				total: Number( content.total_articles || 0 ),
-			},
-			stats: [
-				{ label: __( 'Average SEO score', 'ai-marketing-expert' ), value: `${ parseFloat( content.avg_seo_score || 0 ).toFixed( 0 ) }%` },
-				{ label: __( 'Total Words', 'ai-marketing-expert' ), value: Number( content.total_words || 0 ).toLocaleString() },
-			],
-			activity: Number( content.total_articles || 0 ),
+			summary: sprintf(
+				/* translators: 1: published count, 2: draft count, 3: total words. */
+				__( '%1$s published · %2$s drafts · %3$s words.', 'ai-marketing-expert' ),
+				publishedArticles.toLocaleString(),
+				draftArticles.toLocaleString(),
+				Number( content.total_words || 0 ).toLocaleString()
+			),
 		},
 		{
 			key: 'seo',
 			title: __( 'SEO Analyzer', 'ai-marketing-expert' ),
 			color: ROOM.seo,
 			href: menuUrl( 'seo' ),
-			lead: {
-				label: __( 'Average score', 'ai-marketing-expert' ),
-				value: `${ parseFloat( seo.avg_audit_score || 0 ).toFixed( 0 ) }%`,
-			},
-			share: {
-				label: __( 'Tracked', 'ai-marketing-expert' ),
-				value: Number( seo.tracked_keywords || 0 ),
-				restLabel: __( 'Untracked', 'ai-marketing-expert' ),
-				totalLabel: __( 'Keywords', 'ai-marketing-expert' ),
-				total: Number( seo.total_keywords || 0 ),
-			},
-			stats: [
-				{ label: __( 'Audits', 'ai-marketing-expert' ), value: seo.total_audits || 0 },
-			],
-			activity: Number( seo.total_keywords || 0 ) + Number( seo.total_audits || 0 ),
+			summary: sprintf(
+				/* translators: 1: audits count, 2: avg score, 3: tracked keywords. */
+				__( '%1$s audits · %2$s%% avg score · %3$s tracked.', 'ai-marketing-expert' ),
+				Number( seo.total_audits || 0 ).toLocaleString(),
+				avgSeoScore,
+				Number( seo.tracked_keywords || 0 ).toLocaleString()
+			),
 		},
 		{
 			key: 'chatbot',
 			title: __( 'AI Chatbot', 'ai-marketing-expert' ),
 			color: ROOM.chatbot,
 			href: menuUrl( 'chatbot' ),
-			lead: {
-				label: __( 'Active Chats', 'ai-marketing-expert' ),
-				value: chatbot.active_conversations || 0,
-			},
-			share: {
-				label: __( 'Active', 'ai-marketing-expert' ),
-				value: Number( chatbot.active_conversations || 0 ),
-				restLabel: __( 'Closed', 'ai-marketing-expert' ),
-				totalLabel: __( 'Conversations', 'ai-marketing-expert' ),
-				total: Number( chatbot.total_conversations || 0 ),
-			},
-			stats: [
-				{ label: __( 'Bots', 'ai-marketing-expert' ), value: chatbot.total_bots || 0 },
-				{ label: __( 'Messages', 'ai-marketing-expert' ), value: chatbot.total_messages || 0 },
-				{ label: __( 'Leads', 'ai-marketing-expert' ), value: chatbot.leads_captured || 0 },
-			],
-			activity: Number( chatbot.total_bots || 0 ) + Number( chatbot.total_conversations || 0 ),
+			summary: sprintf(
+				/* translators: 1: bots count, 2: messages count, 3: leads count. */
+				__( '%1$s bots · %2$s messages · %3$s leads.', 'ai-marketing-expert' ),
+				Number( chatbot.total_bots || 0 ).toLocaleString(),
+				Number( chatbot.total_messages || 0 ).toLocaleString(),
+				chatbotLeads.toLocaleString()
+			),
 		},
 		{
 			key: 'social',
 			title: __( 'Social Media', 'ai-marketing-expert' ),
 			color: ROOM.social,
 			href: menuUrl( 'social' ),
-			lead: {
-				label: __( 'Scheduled', 'ai-marketing-expert' ),
-				value: social.scheduled_posts || 0,
-			},
-			share: {
-				label: __( 'Published', 'ai-marketing-expert' ),
-				value: Number( social.published_month || 0 ),
-				restLabel: __( 'Pending', 'ai-marketing-expert' ),
-				totalLabel: __( 'Posts this month', 'ai-marketing-expert' ),
-				total: Number( social.posts_this_month || 0 ),
-			},
-			stats: [
-				{ label: __( 'Accounts', 'ai-marketing-expert' ), value: social.total_accounts || 0 },
-			],
-			activity: Number( social.total_accounts || 0 ) + Number( social.posts_this_month || 0 ),
+			summary: sprintf(
+				/* translators: 1: connected accounts, 2: scheduled posts, 3: published this month. */
+				__( '%1$s accounts · %2$s scheduled · %3$s published.', 'ai-marketing-expert' ),
+				Number( social.total_accounts || 0 ).toLocaleString(),
+				Number( social.scheduled_posts || 0 ).toLocaleString(),
+				Number( social.published_this_month || 0 ).toLocaleString()
+			),
 		},
-		{
-			key: 'workflow',
-			title: __( 'Workflow Automation', 'ai-marketing-expert' ),
-			color: ROOM.workflow,
-			href: menuUrl( 'workflow-automation' ),
-			lead: {
-				label: __( 'Active Workflows', 'ai-marketing-expert' ),
-				value: workflow.active_workflows || 0,
-			},
-			share: {
-				label: __( 'Active', 'ai-marketing-expert' ),
-				value: Number( workflow.active_workflows || 0 ),
-				restLabel: __( 'Paused', 'ai-marketing-expert' ),
-				totalLabel: __( 'Workflows', 'ai-marketing-expert' ),
-				total: Number( workflow.total_workflows || 0 ),
-			},
-			stats: [
-				{ label: __( 'Runs (30d)', 'ai-marketing-expert' ), value: workflow.runs_last_30_days || 0 },
-			],
-			activity: Number( workflow.total_workflows || 0 ) + Number( workflow.runs_last_30_days || 0 ),
-		},
+		...( stats?.modules?.[ 'workflow-automation' ]
+			? [ {
+				key: 'workflow',
+				title: __( 'Workflow Automation', 'ai-marketing-expert' ),
+				color: ROOM.workflow,
+				href: menuUrl( 'workflow-automation' ),
+				summary: sprintf(
+					/* translators: 1: active workflows, 2: runs in last 30 days. */
+					__( '%1$s active workflows · %2$s runs in 30d.', 'ai-marketing-expert' ),
+					Number( workflow.active_workflows || 0 ).toLocaleString(),
+					Number( workflow.runs_last_30_days || 0 ).toLocaleString()
+				),
+			} ]
+			: [] ),
 	];
 
-	/* ------ Rooms in use ------
-	 * The lead card on a launchpad should answer the question people actually
-	 * open a launchpad with: is this thing doing anything yet. Six rooms, and
-	 * the arc says how many are lit. Every other number on the page is inside
-	 * one room; this is the only one about the building.
-	 */
-	const roomsInUse = modules.filter( ( mod ) => mod.activity > 0 ).length;
-	const unknownCount = '—';
-
-	const quickModuleLinks = [
-		{ label: __( 'Email Marketing', 'ai-marketing-expert' ), href: menuUrl( 'email' ) },
-		{ label: __( 'SEO Analyzer', 'ai-marketing-expert' ), href: menuUrl( 'seo' ) },
-		{ label: __( 'Content Generator', 'ai-marketing-expert' ), href: menuUrl( 'content' ) },
-		{ label: __( 'AI Chatbot', 'ai-marketing-expert' ), href: menuUrl( 'chatbot' ) },
-		{ label: __( 'Social Media', 'ai-marketing-expert' ), href: menuUrl( 'social' ) },
-		{ label: __( 'Workflow Automation', 'ai-marketing-expert' ), href: menuUrl( 'workflow-automation' ) },
-		{ label: __( 'AI Providers', 'ai-marketing-expert' ), href: menuUrl( 'ai-providers' ) },
-	];
-
-	const rangeNote = sprintf(
-		/* translators: %d: number of days covered by the activity chart. */
-		_n( 'Last %d day', 'Last %d days', rangeDays, 'ai-marketing-expert' ),
-		rangeDays
-	);
-
-	// The range control is not gated. The chart under it plots this site's own
-	// data on every tier, so every option here changes something real.
-	const rangeToggle = (
-		<div className="aime-range-toggle" role="group" aria-label={ __( 'Activity date range', 'ai-marketing-expert' ) }>
-			{ RANGES.map( ( days ) => (
-				<button
-					key={ days }
-					type="button"
-					className={ `aime-range-toggle__btn${ days === rangeDays ? ' is-active' : '' }` }
-					aria-pressed={ days === rangeDays }
-					onClick={ () => setRangeDays( days ) }
-				>
-					{ sprintf(
-						/* translators: %d: number of days. */
-						_n( '%d day', '%d days', days, 'ai-marketing-expert' ),
-						days
-					) }
-				</button>
-			) ) }
-		</div>
-	);
+	const aiCalls = Number( aiUsage.calls || 0 );
+	const aiSuccessRate = aiCalls > 0
+		? Math.round( ( Number( aiUsage.successes || 0 ) / aiCalls ) * 100 )
+		: 0;
 
 	return (
-		<div className="aime-overview">
-			{ /* Page header */ }
-			<div className="aime-page-header">
-				<h2>{ __( 'Dashboard', 'ai-marketing-expert' ) }</h2>
-			</div>
+		<div className="aime-overview aime-overview--v2">
+			{ /* ── Top Command Header ──────────────────────────────────── */ }
+			<header className="aime-dash-topbar">
+				<div className="aime-dash-topbar__left">
+					<h1 className="aime-dash-title">{ __( 'Dashboard', 'ai-marketing-expert' ) }</h1>
+				</div>
+
+				<div className="aime-dash-topbar__right">
+					<div className="aime-dash-status-pills" aria-label={ __( 'Connection status', 'ai-marketing-expert' ) }>
+						<a
+							href={ menuUrl( 'ai-providers' ) }
+							className={ `aime-status-pill${ aiProviderCount === 0 ? ' is-warn' : '' }` }
+						>
+							<span className="aime-status-pill__dot" aria-hidden="true" />
+							{ aiProviderCount === null
+								? __( 'AI Providers', 'ai-marketing-expert' )
+								: sprintf(
+									/* translators: %d: number of configured AI providers. */
+									_n( '%d AI Provider', '%d AI Providers', aiProviderCount, 'ai-marketing-expert' ),
+									aiProviderCount
+								) }
+						</a>
+						<a
+							href={ `${ menuUrl( 'email' ) }#smtp` }
+							className={ `aime-status-pill${ smtpConnectionCount === 0 ? ' is-warn' : '' }` }
+						>
+							<span className="aime-status-pill__dot" aria-hidden="true" />
+							{ smtpConnectionCount === null
+								? __( 'SMTP', 'ai-marketing-expert' )
+								: sprintf(
+									/* translators: %d: number of configured SMTP connections. */
+									__( '%d SMTP', 'ai-marketing-expert' ),
+									smtpConnectionCount
+								) }
+						</a>
+					</div>
+
+					<div className="aime-range-toggle" role="group" aria-label={ __( 'Activity date range', 'ai-marketing-expert' ) }>
+						{ RANGES.map( ( days ) => (
+							<button
+								key={ days }
+								type="button"
+								className={ `aime-range-toggle__btn${ days === rangeDays ? ' is-active' : '' }` }
+								aria-pressed={ days === rangeDays }
+								onClick={ () => setRangeDays( days ) }
+							>
+								{ `${ days }d` }
+							</button>
+						) ) }
+					</div>
+				</div>
+			</header>
 
 			{ error && <Notice type="error" message={ error } /> }
 
-			{ showDashboardHero && (
-				<Card className={ `aime-dashboard-hero-card${ connectionsLoaded ? '' : ' aime-dashboard-hero-card--loading' }` }>
-					<div className="aime-dashboard-hero">
-						<div>
-							<span className="aime-dashboard-hero__eyebrow">{ __( 'Getting started', 'ai-marketing-expert' ) }</span>
-							<h3>{ heroCopy.title }</h3>
-							{ heroCopy.body && <p>{ heroCopy.body }</p> }
-						</div>
-						<div className="aime-dashboard-hero__actions">
-							{ showAiProviderConnect && (
-								<a href={ menuUrl( 'ai-providers' ) }><Button variant="primary">{ __( 'Connect an AI provider', 'ai-marketing-expert' ) }</Button></a>
-							) }
-							{ showSmtpConnect && (
-								<a href={ `${ menuUrl( 'email' ) }#smtp` }><Button variant="secondary">{ __( 'Connect an SMTP service', 'ai-marketing-expert' ) }</Button></a>
-							) }
-						</div>
+			{ /* ── Compact Setup Prompt (only when unconfigured) ───────── */ }
+			{ showSetupBanner && (
+				<div className="aime-setup-strip" role="region" aria-label={ __( 'Setup checklist', 'ai-marketing-expert' ) }>
+					<div className="aime-setup-strip__copy">
+						<strong>
+							{ needsFirstSetup
+								? __( 'Connect an AI provider key to activate content, SEO, chat, and social generation.', 'ai-marketing-expert' )
+								: __( 'Connect an SMTP service so your email campaigns can be delivered.', 'ai-marketing-expert' ) }
+						</strong>
 					</div>
-				</Card>
+					<div className="aime-setup-strip__actions">
+						{ showAiProviderConnect && (
+							<a href={ menuUrl( 'ai-providers' ) }>
+								<Button variant="primary">{ __( 'Connect AI Provider', 'ai-marketing-expert' ) }</Button>
+							</a>
+						) }
+						{ showSmtpConnect && (
+							<a href={ `${ menuUrl( 'email' ) }#smtp` }>
+								<Button variant="secondary">{ __( 'Connect SMTP', 'ai-marketing-expert' ) }</Button>
+							</a>
+						) }
+					</div>
+				</div>
 			) }
 
-			<div className="aime-module-quick-links" aria-label={ __( 'Quick module links', 'ai-marketing-expert' ) }>
-				{ quickModuleLinks.map( ( item ) => (
-					<a key={ item.label } href={ item.href }>{ item.label }</a>
+			{ /* ── Row 1: 4 Executive KPI Cards ────────────────────────── */ }
+			<section className="aime-kpi-strip" aria-label={ __( 'Key performance metrics', 'ai-marketing-expert' ) }>
+				{ kpiCards.map( ( kpi ) => (
+					<a key={ kpi.key } href={ kpi.href } className="aime-exec-kpi">
+						<div className="aime-exec-kpi__head">
+							<span className="aime-exec-kpi__label">{ kpi.label }</span>
+							<GrowthPill metric={ kpi.metric } hideWhenZeroValue currentDisplayValue={ kpi.rawVal } />
+						</div>
+						<div className="aime-exec-kpi__body">
+							<div className="aime-exec-kpi__nums">
+								<span className="aime-exec-kpi__value">{ kpi.value }</span>
+								<span className="aime-exec-kpi__sub">{ kpi.sub }</span>
+							</div>
+							<MicroSparkline values={ kpi.spark } color={ kpi.color } id={ kpi.key } />
+						</div>
+					</a>
 				) ) }
-			</div>
+			</section>
 
-			{ /* ── Summary band ──────────────────────────────────────────
-			     Three gauges, largest first: the building, then the two
-			     bounded scores worth watching daily. Everything else on the
-			     page is a count, and a count is not a gauge. */ }
-			<div className="aime-overview-band">
-				<Card className="aime-band-card aime-band-card--lead">
-					<span className="aime-band-card__label">{ __( 'Workspace', 'ai-marketing-expert' ) }</span>
-					<ArcGauge value={ roomsInUse } max={ modules.length } size={ 176 } stroke={ 12 }>
-						<span className="aime-arc__value-text">{ roomsInUse }</span>
-						<span className="aime-arc__caption">
-							{ sprintf(
-								/* translators: %d: total number of modules. */
-								__( 'of %d modules in use', 'ai-marketing-expert' ),
-								modules.length
+			{ /* ── Row 2: 65/35 Main Split (Activity + Needs Attention) ── */ }
+			<section className="aime-main-split">
+				<Card
+					className="aime-activity-card"
+					title={ __( 'Marketing Activity', 'ai-marketing-expert' ) }
+					actions={
+						<div className="aime-series-pills" role="group" aria-label={ __( 'Filter activity by module', 'ai-marketing-expert' ) }>
+							{ SERIES.map( ( key ) => {
+								const isSelected = activeSeries === key;
+								const isDimmed = activeSeries !== null && ! isSelected;
+								return (
+									<button
+										key={ key }
+										type="button"
+										className={ `aime-series-pill${ isSelected ? ' is-active' : '' }${ isDimmed ? ' is-dimmed' : '' }` }
+										aria-pressed={ isSelected }
+										onClick={ () => setActiveSeries( isSelected ? null : key ) }
+									>
+										<span className="aime-series-pill__dot" style={ { backgroundColor: ROOM[ key ] } } />
+										{ seriesLabels[ key ] }
+									</button>
+								);
+							} ) }
+							{ hasHighSpike && (
+								<button
+									type="button"
+									className={ `aime-series-pill aime-series-pill--scale${ balancedScale ? ' is-balanced' : '' }` }
+									aria-pressed={ balancedScale }
+									title={ __( 'Balanced scale keeps smaller daily values visible alongside large spikes', 'ai-marketing-expert' ) }
+									onClick={ () => setBalancedScale( ( prev ) => ! prev ) }
+								>
+									{ balancedScale
+										? __( 'Scale: Balanced', 'ai-marketing-expert' )
+										: __( 'Scale: Linear', 'ai-marketing-expert' ) }
+								</button>
 							) }
-						</span>
-					</ArcGauge>
-					<div className="aime-band-chips">
-						<div className="aime-band-chip">
-							<span className="aime-band-chip__label">{ __( 'AI providers', 'ai-marketing-expert' ) }</span>
-							<span className="aime-band-chip__value">{ aiProviderCount === null ? unknownCount : aiProviderCount }</span>
 						</div>
-						<div className="aime-band-chip">
-							<span className="aime-band-chip__label">{ __( 'SMTP connections', 'ai-marketing-expert' ) }</span>
-							<span className="aime-band-chip__value">{ smtpConnectionCount === null ? unknownCount : smtpConnectionCount }</span>
-						</div>
+					}
+				>
+					<div className={ `aime-insight-body${ trendsLoading ? ' is-loading' : '' }` }>
+						{ activityTrends.length > 0 ? (
+							<ActivityChart
+								data={ activityTrends }
+								labels={ seriesLabels }
+								activeSeries={ activeSeries }
+								useSqrtScale={ useSqrtScale }
+							/>
+						) : trendsFailed ? (
+							<EmptyState
+								title={ __( 'Could not load activity.', 'ai-marketing-expert' ) }
+								description={ __( 'Pick a range above to retry. Your data is safe.', 'ai-marketing-expert' ) }
+							/>
+						) : trendsLoading ? (
+							<div className="aime-insight-placeholder" aria-hidden="true" />
+						) : (
+							<EmptyState
+								title={ __( 'No activity yet in this window.', 'ai-marketing-expert' ) }
+								description={ __( 'Publish an article, send a campaign, run an SEO audit, or chat with a bot to populate this timeline.', 'ai-marketing-expert' ) }
+								actionLabel={ needsFirstSetup ? __( 'Connect AI Provider', 'ai-marketing-expert' ) : '' }
+								actionHref={ needsFirstSetup ? menuUrl( 'ai-providers' ) : '' }
+							/>
+						) }
 					</div>
 				</Card>
 
-				<Card className="aime-band-card">
-					<span className="aime-band-card__label" style={ { color: ROOM.email } }>{ __( 'Email Marketing', 'ai-marketing-expert' ) }</span>
-					<ArcGauge value={ emailOpenRateValue } color={ ROOM.email }>
-						<span className="aime-arc__value-text">{ `${ emailOpenRateValue.toFixed( 1 ) }%` }</span>
-						<span className="aime-arc__caption">{ __( 'Open rate', 'ai-marketing-expert' ) }</span>
-					</ArcGauge>
-					{ Number( email.emails_sent || 0 ) > 0 ? (
-						<div className="aime-band-chips">
-							<div className="aime-band-chip">
-								<span className="aime-band-chip__label">{ __( 'Emails sent', 'ai-marketing-expert' ) }</span>
-								<span className="aime-band-chip__value">{ Number( email.emails_sent || 0 ).toLocaleString() }</span>
-							</div>
-							<div className="aime-band-chip">
-								<span className="aime-band-chip__label">{ __( 'Campaigns', 'ai-marketing-expert' ) }</span>
-								<span className="aime-band-chip__value">{ Number( email.total_campaigns || 0 ).toLocaleString() }</span>
-							</div>
-						</div>
-					) : (
-						<p className="aime-band-card__hint">
-							{ __( 'No campaign has gone out yet, so there is no open rate to read.', 'ai-marketing-expert' ) }
-							{ ' ' }
-							<a className="aime-link" href={ menuUrl( 'email' ) }>{ __( 'Create a campaign', 'ai-marketing-expert' ) }</a>
-						</p>
-					) }
-				</Card>
-
-				<Card className="aime-band-card">
-					<span className="aime-band-card__label" style={ { color: ROOM.chatbot } }>{ __( 'AI Chatbot', 'ai-marketing-expert' ) }</span>
-					<ArcGauge value={ chatbotLeadRateValue } color={ ROOM.chatbot }>
-						<span className="aime-arc__value-text">{ `${ chatbotLeadRateValue.toFixed( 0 ) }%` }</span>
-						<span className="aime-arc__caption">{ __( 'Lead capture rate', 'ai-marketing-expert' ) }</span>
-					</ArcGauge>
-					{ chatbotConversations > 0 ? (
-						<div className="aime-band-chips">
-							<div className="aime-band-chip">
-								<span className="aime-band-chip__label">{ __( 'Conversations', 'ai-marketing-expert' ) }</span>
-								<span className="aime-band-chip__value">{ chatbotConversations.toLocaleString() }</span>
-							</div>
-							<div className="aime-band-chip">
-								<span className="aime-band-chip__label">{ __( 'Leads captured', 'ai-marketing-expert' ) }</span>
-								<span className="aime-band-chip__value">{ Number( chatbot.leads_captured || 0 ).toLocaleString() }</span>
-							</div>
-						</div>
-					) : (
-						<p className="aime-band-card__hint">
-							{ __( 'No one has talked to a bot yet, so there is no capture rate to read.', 'ai-marketing-expert' ) }
-							{ ' ' }
-							<a className="aime-link" href={ menuUrl( 'chatbot' ) }>{ __( 'Set up a chatbot', 'ai-marketing-expert' ) }</a>
-						</p>
-					) }
-				</Card>
-			</div>
-
-			{ /* ── Activity ────────────────────────────────────────────── */ }
-			<Card
-				className="aime-insight-card"
-				title={
-					<>
-						{ __( 'Activity', 'ai-marketing-expert' ) }
-						<span className="aime-card-title__note">{ rangeNote }</span>
-					</>
-				}
-				actions={ rangeToggle }
-			>
-				<div className={ `aime-insight-body${ trendsLoading ? ' is-loading' : '' }` }>
-					{ activityTrends.length > 0 ? (
-						<>
-							{ /* The legend sits above the plot, not below it. A legend
-							     is a key, and a key you read after the thing it unlocks
-							     is a key you read twice. Left-aligned so it lands on the
-							     same scan line the card title starts. */ }
-							<ul className="aime-chart-legend">
-								{ SERIES.map( ( key ) => (
-									<li key={ key } className="aime-chart-legend__item">
-										<span className="aime-chart-legend__dot" style={ { backgroundColor: ROOM[ key ] } } />
-										{ seriesLabels[ key ] }
+				<Card
+					className="aime-attention-panel"
+					title={ __( 'Needs Attention', 'ai-marketing-expert' ) }
+					actions={
+						<span className={ `aime-attention-status${ needsAttention.length > 0 ? ' has-items' : '' }` }>
+							{ needsAttention.length > 0
+								? __( 'Action required', 'ai-marketing-expert' )
+								: __( 'All clear', 'ai-marketing-expert' ) }
+						</span>
+					}
+				>
+					<div className="aime-attention-panel__content">
+						{ needsAttention.length > 0 ? (
+							<ul className="aime-attention-rows">
+								{ needsAttention.slice( 0, 5 ).map( ( item ) => (
+									<li key={ item.id } className={ `aime-attention-row aime-attention-row--${ item.severity || 'info' }` }>
+										<span className="aime-attention-row__dot" aria-hidden="true" />
+										<div className="aime-attention-row__text">
+											<span className="aime-attention-row__title">{ item.title }</span>
+										</div>
+										<a
+											href={ `${ menuUrl( item.page ) }${ item.hash || '' }` }
+											className="aime-attention-row__link"
+										>
+											{ item.action_label || __( 'Review', 'ai-marketing-expert' ) } →
+										</a>
 									</li>
 								) ) }
 							</ul>
-							<ActivityChart data={ activityTrends } labels={ seriesLabels } />
-						</>
-					) : trendsFailed ? (
-						<EmptyState
-							title={ __( 'Could not load activity.', 'ai-marketing-expert' ) }
-							description={ __( 'The chart did not come back this time. Your data is unaffected — pick a range again to retry.', 'ai-marketing-expert' ) }
-						/>
-					) : trendsLoading ? (
-						<div className="aime-insight-placeholder" aria-hidden="true" />
-					) : (
-						<EmptyState
-							title={ __( 'Nothing has run yet.', 'ai-marketing-expert' ) }
-							description={ __( 'Once modules start working, this stacks them by day so you can see total output and which room is producing it.', 'ai-marketing-expert' ) }
-							actionLabel={ needsFirstSetup ? __( 'Connect an AI provider', 'ai-marketing-expert' ) : '' }
-							actionHref={ needsFirstSetup ? menuUrl( 'ai-providers' ) : '' }
-						/>
-					) }
-				</div>
-			</Card>
-
-			{ /* Module Summary Cards */ }
-			<h3 className="aime-section-title">{ __( 'Module Overview', 'ai-marketing-expert' ) }</h3>
-			<div className="aime-module-cards-grid">
-				{ modules.map( ( mod ) => {
-					const shareTotal = mod.share.total;
-					const sharePercent = shareTotal > 0
-						? Math.min( 100, Math.max( 0, ( mod.share.value / shareTotal ) * 100 ) )
-						: 0;
-					const shareRest = Math.max( 0, shareTotal - mod.share.value );
-
-					return (
-						<Card
-							key={ mod.key }
-							className="aime-module-summary-card"
-							title={ mod.title }
-							actions={
-								<a
-									href={ mod.href }
-									className="aime-link"
-									aria-label={ sprintf(
-										/* translators: %s: module name, e.g. "Email Marketing". */
-										__( 'View %s', 'ai-marketing-expert' ),
-										mod.title
-									) }
-								>
-									{ __( 'View →', 'ai-marketing-expert' ) }
-								</a>
-							}
-						>
-							<div className="aime-module-summary-stripe" style={ { backgroundColor: mod.color } } />
-							<div className="aime-module-summary-lead">
-								<span className="aime-module-summary-lead__value">{ mod.lead.value }</span>
-								<span className="aime-module-summary-lead__label">{ mod.lead.label }</span>
-							</div>
-
-							{ /* Part of whole. The bar is decoration on top of the
-							     legend below it, which carries both numbers as
-							     text, so it stays out of the accessibility tree. */ }
-							<div className="aime-module-share">
-								<div className="aime-module-share__bar" aria-hidden="true">
-									<span
-										className="aime-module-share__fill"
-										style={ { width: `${ sharePercent }%`, backgroundColor: mod.color } }
-									/>
-								</div>
-								<div className="aime-module-share__legend">
-									<span className="aime-module-share__item">
-										<span className="aime-module-share__dot" style={ { backgroundColor: mod.color } } />
-										{ mod.share.label }
-										<strong>{ mod.share.value.toLocaleString() }</strong>
-									</span>
-									<span className="aime-module-share__item">
-										<span className="aime-module-share__dot aime-module-share__dot--rest" />
-										{ mod.share.restLabel }
-										<strong>{ shareRest.toLocaleString() }</strong>
-									</span>
+						) : (
+							<div className="aime-attention-empty">
+								<span className="aime-attention-empty__icon" aria-hidden="true">✓</span>
+								<div>
+									<strong>{ __( 'Everything looks healthy.', 'ai-marketing-expert' ) }</strong>
+									<p>{ __( 'No failed posts, delivery issues, or low-SEO alerts.', 'ai-marketing-expert' ) }</p>
 								</div>
 							</div>
+						) }
+					</div>
 
-							<div className="aime-module-summary-stats">
-								{ mod.stats.map( ( item ) => (
-									<div key={ item.label } className="aime-module-summary-stat">
-										<span className="aime-module-summary-value">{ item.value }</span>
-										<span className="aime-module-summary-label">{ item.label }</span>
-									</div>
-								) ) }
+					<div className="aime-ai-usage-strip">
+						<div className="aime-ai-usage-strip__head">
+							<strong>{ __( 'AI Usage (30d)', 'ai-marketing-expert' ) }</strong>
+							<a href={ menuUrl( 'ai-providers' ) } className="aime-ai-usage-strip__link">
+								{ __( 'Providers →', 'ai-marketing-expert' ) }
+							</a>
+						</div>
+						{ aiCalls > 0 ? (
+							<table className="aime-ai-usage-table" aria-label={ __( 'AI usage summary for the last 30 days', 'ai-marketing-expert' ) }>
+								<thead>
+									<tr>
+										<th scope="col">{ __( 'Tokens', 'ai-marketing-expert' ) }</th>
+										<th scope="col">{ __( 'Calls', 'ai-marketing-expert' ) }</th>
+										<th scope="col">{ __( 'Success', 'ai-marketing-expert' ) }</th>
+										<th scope="col">{ __( 'Est. Cost', 'ai-marketing-expert' ) }</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr>
+										<td>{ formatCompactTokens( aiUsage.total_tokens ) }</td>
+										<td>{ aiCalls.toLocaleString() }</td>
+										<td>{ `${ aiSuccessRate }%` }</td>
+										<td>{ formatUsd( aiUsage.estimated_cost, aiUsage.cost_is_partial ) }</td>
+									</tr>
+								</tbody>
+							</table>
+						) : (
+							<div className="aime-ai-usage-strip__empty">
+								{ __( 'No AI calls recorded in the last 30 days.', 'ai-marketing-expert' ) }
 							</div>
-						</Card>
-					);
-				} ) }
-			</div>
+						) }
+						{ aiUsage.top_model && (
+							<div className="aime-ai-usage-strip__meta">
+								<span className="aime-ai-usage-strip__model">
+									<span className="aime-ai-usage-strip__model-label">{ __( 'Top model:', 'ai-marketing-expert' ) }</span>
+									<code>{ aiUsage.top_model }</code>
+									{ aiUsage.top_provider && ` · ${ formatProviderName( aiUsage.top_provider ) }` }
+								</span>
+							</div>
+						) }
+					</div>
+				</Card>
+			</section>
+
+			{ /* ── Row 3: Responsive Module Directory Cards ────────────── */ }
+			<section className="aime-module-dir" aria-label={ __( 'Modules', 'ai-marketing-expert' ) }>
+				{ moduleDirectory.map( ( mod ) => (
+					<a key={ mod.key } href={ mod.href } className="aime-dir-card">
+						<span className="aime-dir-card__accent" style={ { backgroundColor: mod.color } } aria-hidden="true" />
+						<h2 className="aime-dir-card__title">{ mod.title }</h2>
+						<p className="aime-dir-card__summary">{ mod.summary }</p>
+						<span className="aime-dir-card__cta">{ __( 'Open →', 'ai-marketing-expert' ) }</span>
+					</a>
+				) ) }
+			</section>
 		</div>
 	);
 };

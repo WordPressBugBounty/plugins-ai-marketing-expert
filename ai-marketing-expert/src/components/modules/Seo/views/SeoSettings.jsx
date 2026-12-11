@@ -7,6 +7,7 @@ import { __ } from '@wordpress/i18n';
 import { Button, TextControl, SelectControl, ToggleControl, TabPanel, Spinner } from '@aime/wp-components';
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
+import ExtensionSlot from '../../../common/ExtensionSlot';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import { toast } from '../../../common/Toast';
@@ -214,9 +215,8 @@ const SeoSettings = () => {
 										onChange={ ( v ) => setField( 'rank_check_engine', v ) }
 										__nextHasNoMarginBottom
 									/>
-									<ToggleControl
-										label={ __( 'Auto Daily Rank Check', 'ai-marketing-expert' ) }
-										help={ __( 'Automatically check keyword rankings once per day via cron.', 'ai-marketing-expert' ) }
+									<ExtensionSlot
+										name="seo.settings.auto-rank"
 										checked={ !! settings.auto_rank_check }
 										onChange={ ( v ) => setField( 'auto_rank_check', v ) }
 									/>

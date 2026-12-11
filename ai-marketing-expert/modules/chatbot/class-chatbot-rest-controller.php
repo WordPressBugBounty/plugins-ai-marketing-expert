@@ -41,6 +41,7 @@ class ChatbotRestController {
 		$this->register_analytics_routes();
 		$this->register_settings_routes();
 		$this->register_public_routes();
+		do_action( 'aime_chatbot_register_routes', $this->ns, $this );
 	}
 
 	/* ── Permission callbacks ────────────────────────── */
@@ -155,11 +156,7 @@ class ChatbotRestController {
 		) );
 
 		// POST /chatbot/conversations/{id}/takeover
-		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/takeover', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'takeover' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
+
 
 		// POST /chatbot/conversations/{id}/message (agent send)
 		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/message', array(
@@ -186,18 +183,10 @@ class ChatbotRestController {
 		) );
 
 		// POST /chatbot/conversations/export
-		register_rest_route( $this->ns, '/chatbot/conversations/export', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'export' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
+
 
 		// GET /chatbot/conversations/{id}/export — single conversation export
-		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/export', array(
-			'methods'             => 'GET',
-			'callback'            => array( $c, 'export_single' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-		) );
+
 
 		// POST /chatbot/conversations/{id}/toggle-public — toggle public visibility
 		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/toggle-public', array(

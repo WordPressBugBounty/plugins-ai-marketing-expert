@@ -367,30 +367,6 @@ class CampaignController {
 		) );
 	}
 
-	/* ── A/B VARIANT ──────────────────────────────────── */
-
-	public function create_variant( \WP_REST_Request $request ): \WP_REST_Response {
-		global $wpdb;
-		$p         = $wpdb->prefix;
-		$parent_id = absint( $request->get_param( 'id' ) );
-		$parent    = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$p}aime_campaigns WHERE id = %d", $parent_id ), ARRAY_A );
-
-		if ( ! $parent ) {
-			return new \WP_REST_Response( array( 'message' => __( 'Parent campaign not found.', 'ai-marketing-expert' ) ), 404 );
-		}
-
-		unset( $parent['id'] );
-		$parent['parent_id']     = $parent_id;
-		$parent['title']         = $parent['title'] . ' (Variant)';
-		$parent['email_subject'] = sanitize_text_field( $request->get_param( 'email_subject' ) ?? $parent['email_subject'] );
-		$parent['status']        = 'draft';
-		$parent['created_at']    = current_time( 'mysql', true );
-		$parent['updated_at']    = null;
-		$parent['recipients_count'] = 0;
-
-		$wpdb->insert( "{$p}aime_campaigns", $parent );
-		return new \WP_REST_Response( array( 'id' => (int) $wpdb->insert_id, 'message' => __( 'A/B variant created.', 'ai-marketing-expert' ) ), 201 );
-	}
 
 	/* ── PROGRESS ─────────────────────────────────────── */
 
@@ -790,15 +766,7 @@ class CampaignController {
 
 		$query = "SELECT COUNT(DISTINCT s.id) FROM {$p}aime_subscribers s {$joins} WHERE " . implode( ' AND ', $conditions );
 		$total = ! empty( $args ) ? (int) $wpdb->get_var( $wpdb->prepare( $query, ...$args ) ) : (int) $wpdb->get_var( $query );
-		$offset = isset( $settings['audience_offset'] ) ? max( 0, (int) $settings['audience_offset'] ) : 0;
-		$limit  = isset( $settings['audience_limit'] ) ? max( 0, (int) $settings['audience_limit'] ) : 0;
-
-		if ( $offset > 0 || $limit > 0 ) {
-			$total = max( 0, $total - $offset );
-			if ( $limit > 0 ) {
-				$total = min( $total, $limit );
-			}
-		}
+		$total = (int) apply_filters( 'aime_email_slice_audience_count', $total, $settings );
 
 		return $total;
 	}

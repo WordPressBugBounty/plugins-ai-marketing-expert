@@ -8,6 +8,8 @@ import { __, sprintf } from '@wordpress/i18n';
 import { Button, TextControl, SelectControl, ToggleControl, TabPanel, Spinner } from '@aime/wp-components';
 import useApi from '../../../hooks/useApi';
 import Card from '../../common/Card';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import ContentProPromo from './ContentProPromo';
 import Loader from '../../common/Loader';
 import Notice from '../../common/Notice';
 import { toast } from '../../common/Toast';
@@ -223,14 +225,12 @@ const ContentSettings = ( { initialTab } ) => {
 												onChange={ ( v ) => setField( 'auto_generate_excerpt', v ) }
 											/>
 										</div>
-										<div className="aime-toggle-card">
-											<ToggleControl
-												label={ __( 'Auto Internal Linking', 'ai-marketing-expert' ) }
-												help={ __( 'Automatically link relevant published articles on publish.', 'ai-marketing-expert' ) }
-												checked={ settings.auto_internal_links !== false }
-												onChange={ ( v ) => setField( 'auto_internal_links', v ) }
-											/>
-										</div>
+										<ExtensionSlot
+											name="content.settings.internal-links"
+											checked={ settings.auto_internal_links !== false }
+											onChange={ ( v ) => setField( 'auto_internal_links', v ) }
+											fallback={ <ContentProPromo feature="humanize" inline /> }
+										/>
 									</div>
 
 									<Button variant="primary" onClick={ handleSave } isBusy={ saving } disabled={ saving } style={ { marginTop: 20 } }>

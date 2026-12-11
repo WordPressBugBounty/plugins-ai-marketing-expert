@@ -10,6 +10,8 @@ import Card from '../../common/Card';
 import Loader from '../../common/Loader';
 import Notice from '../../common/Notice';
 import CsvImportModal from '../../common/CsvImportModal';
+import ExtensionSlot from '../../common/ExtensionSlot';
+import EmailProPromo from './EmailProPromo';
 
 const STATUS_OPTIONS = [
 	{ label: __( 'All Statuses', 'ai-marketing-expert' ), value: '' },
@@ -56,11 +58,6 @@ const Subscribers = ( { onNavigate } ) => {
 	const [ showBulkModal, setShowBulkModal ] = useState( null );
 	const [ bulkTagIds, setBulkTagIds ] = useState( [] );
 	const [ bulkListIds, setBulkListIds ] = useState( [] );
-	const [ showExportModal, setShowExportModal ] = useState( false );
-	const [ exportMode, setExportMode ] = useState( 'all' );
-	const [ exportListId, setExportListId ] = useState( '' );
-	const [ exportTagId, setExportTagId ] = useState( '' );
-	const [ exporting, setExporting ] = useState( false );
 	/* Import modal */
 	const [ showImportModal, setShowImportModal ] = useState( false );
 	const [ importSource, setImportSource ] = useState( '' );
@@ -218,50 +215,6 @@ const Subscribers = ( { onNavigate } ) => {
 		return /[",\n\r]/.test( text ) ? `"${ text.replace( /"/g, '""' ) }"` : text;
 	};
 
-	const handleExport = async () => {
-		const params = { per_page: 99999 };
-		let suffix = 'all';
-
-		if ( exportMode === 'list' ) {
-			if ( ! exportListId ) return;
-			params.list_id = exportListId;
-			suffix = `list-${ exportListId }`;
-		}
-
-		if ( exportMode === 'tag' ) {
-			if ( ! exportTagId ) return;
-			params.tag_id = exportTagId;
-			suffix = `tag-${ exportTagId }`;
-		}
-
-		setExporting( true );
-		try {
-			const res = await get( '/email/subscribers', params );
-			const rows = ( res.items || [] ).map( ( sub ) => [
-				sub.email,
-				sub.first_name,
-				sub.last_name,
-				sub.phone,
-				sub.status,
-				( sub.lists || [] ).map( ( list ) => ( typeof list === 'string' ? list : ( list?.title || list?.name || '' ) ) ).filter( Boolean ).join( '; ' ),
-				( sub.tags || [] ).map( ( tag ) => ( typeof tag === 'string' ? tag : ( tag?.title || tag?.name || '' ) ) ).filter( Boolean ).join( '; ' ),
-				sub.created_at,
-			].map( csvValue ).join( ',' ) );
-			const csv = [ 'email,first_name,last_name,phone,status,lists,tags,created_at', ...rows ].join( '\n' );
-			const blob = new Blob( [ csv ], { type: 'text/csv;charset=utf-8' } );
-			const url = URL.createObjectURL( blob );
-			const a = document.createElement( 'a' );
-			a.href = url;
-			a.download = `subscribers-${ suffix }-${ new Date().toISOString().slice( 0, 10 ) }.csv`;
-			a.click();
-			URL.revokeObjectURL( url );
-			setShowExportModal( false );
-			setNotice( { type: 'success', message: sprintf( __( 'Exported %d contact(s).', 'ai-marketing-expert' ), rows.length ) } );
-		} catch ( e ) {
-			setNotice( { type: 'error', message: e.message } );
-		}
-		setExporting( false );
-	};
 
 	const toggleAll = () => {
 		if ( selected.length === items.length ) {
@@ -300,12 +253,8 @@ const Subscribers = ( { onNavigate } ) => {
 			<div className="aime-page-header">
 				<h2>{ __( 'Contacts', 'ai-marketing-expert' ) } <span className="aime-count">({ total })</span></h2>
 				<div className="aime-page-header-actions">
-					<Button variant="secondary" onClick={ () => onNavigate && onNavigate( 'lead-finder' ) }>
-						{ __( 'Find Leads', 'ai-marketing-expert' ) }
-					</Button>
-					<Button variant="secondary" onClick={ () => setShowExportModal( true ) }>
-						{ __( 'Export Contacts', 'ai-marketing-expert' ) }
-					</Button>
+					<ExtensionSlot name="email.contacts.header_actions" onNavigate={ onNavigate } />
+					<ExtensionSlot name="email.export.button" lists={ lists } tags={ tags } onNotice={ setNotice } />
 					<Button variant="secondary" onClick={ () => setShowImportModal( true ) }>
 						{ __( 'Import Contacts', 'ai-marketing-expert' ) }
 					</Button>
@@ -709,70 +658,6 @@ const Subscribers = ( { onNavigate } ) => {
 				</div>
 			) }
 
-			{ /* Export Contacts Modal */ }
-			{ showExportModal && (
-				<div className="aime-premium-modal-overlay" onClick={ ( e ) => { if ( e.target === e.currentTarget ) setShowExportModal( false ); } }>
-					<div className="aime-premium-modal" onClick={ ( e ) => e.stopPropagation() } style={ { maxWidth: 520 } }>
-						<div className="aime-premium-modal-header">
-							<h3>
-								<span className="aime-premium-modal-icon" style={ { background: 'var(--aime-gradient)' } }>
-									<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-								</span>
-								{ __( 'Export Contacts', 'ai-marketing-expert' ) }
-							</h3>
-							<button className="aime-premium-modal-close" onClick={ () => setShowExportModal( false ) }>&times;</button>
-						</div>
-						<div className="aime-premium-modal-body">
-							<div className="aime-premium-form-group">
-								<label className="aime-premium-form-label">{ __( 'Export Type', 'ai-marketing-expert' ) }</label>
-								<div className="aime-import-source-cards">
-									<button type="button" className={ `aime-import-source-card${ exportMode === 'all' ? ' is-selected' : '' }` } onClick={ () => setExportMode( 'all' ) }>
-										<span className="dashicons dashicons-groups" />
-										<span className="aime-import-source-title">{ __( 'All Contacts', 'ai-marketing-expert' ) }</span>
-										<span className="aime-import-source-desc">{ __( 'Export every contact in the database', 'ai-marketing-expert' ) }</span>
-									</button>
-									<button type="button" className={ `aime-import-source-card${ exportMode === 'list' ? ' is-selected' : '' }` } onClick={ () => setExportMode( 'list' ) }>
-										<span className="dashicons dashicons-list-view" />
-										<span className="aime-import-source-title">{ __( 'By List', 'ai-marketing-expert' ) }</span>
-										<span className="aime-import-source-desc">{ __( 'Export contacts assigned to one list', 'ai-marketing-expert' ) }</span>
-									</button>
-									<button type="button" className={ `aime-import-source-card${ exportMode === 'tag' ? ' is-selected' : '' }` } onClick={ () => setExportMode( 'tag' ) }>
-										<span className="dashicons dashicons-tag" />
-										<span className="aime-import-source-title">{ __( 'By Tag', 'ai-marketing-expert' ) }</span>
-										<span className="aime-import-source-desc">{ __( 'Export contacts assigned to one tag', 'ai-marketing-expert' ) }</span>
-									</button>
-								</div>
-							</div>
-
-							{ exportMode === 'list' && (
-								<SelectControl
-									label={ __( 'List', 'ai-marketing-expert' ) }
-									value={ exportListId }
-									options={ [ { label: __( 'Select a list', 'ai-marketing-expert' ), value: '' }, ...lists.map( ( list ) => ( { label: list.title, value: String( list.id ) } ) ) ] }
-									onChange={ setExportListId }
-									__nextHasNoMarginBottom
-								/>
-							) }
-
-							{ exportMode === 'tag' && (
-								<SelectControl
-									label={ __( 'Tag', 'ai-marketing-expert' ) }
-									value={ exportTagId }
-									options={ [ { label: __( 'Select a tag', 'ai-marketing-expert' ), value: '' }, ...tags.map( ( tag ) => ( { label: tag.title, value: String( tag.id ) } ) ) ] }
-									onChange={ setExportTagId }
-									__nextHasNoMarginBottom
-								/>
-							) }
-						</div>
-						<div className="aime-premium-modal-footer">
-							<button className="aime-btn-cancel" onClick={ () => setShowExportModal( false ) }>{ __( 'Cancel', 'ai-marketing-expert' ) }</button>
-							<button className="aime-btn-primary" disabled={ exporting || ( exportMode === 'list' && ! exportListId ) || ( exportMode === 'tag' && ! exportTagId ) } onClick={ handleExport }>
-								{ exporting ? __( 'Exporting...', 'ai-marketing-expert' ) : __( 'Download CSV', 'ai-marketing-expert' ) }
-							</button>
-						</div>
-					</div>
-				</div>
-			) }
 
 			{ /* Import Source Selection Modal */ }
 			{ showImportModal && (
@@ -806,20 +691,11 @@ const Subscribers = ( { onNavigate } ) => {
 										<span className="aime-import-source-title">{ __( 'WooCommerce Customers', 'ai-marketing-expert' ) }</span>
 										<span className="aime-import-source-desc">{ __( 'Import all WooCommerce customers', 'ai-marketing-expert' ) }</span>
 									</button>
-									<button
-										type="button"
-										className="aime-import-source-card"
-										onClick={ () => {
-											setShowImportModal( false );
-											if ( onNavigate ) onNavigate( 'lead-finder' );
-										} }
-									>
-										<span className="dashicons dashicons-search" />
-										<span className="aime-import-source-title">
-											{ __( 'B2B Lead Finder', 'ai-marketing-expert' ) }
-										</span>
-										<span className="aime-import-source-desc">{ __( 'Discover verified B2B prospects with AI', 'ai-marketing-expert' ) }</span>
-									</button>
+									<ExtensionSlot
+										name="email.contacts.import_sources"
+										onNavigate={ onNavigate }
+										onCloseModal={ () => setShowImportModal( false ) }
+									/>
 								</div>
 							</div>
 
@@ -868,11 +744,8 @@ const Subscribers = ( { onNavigate } ) => {
 								<div className="aime-import-validation-options">
 									<label className="aime-premium-form-label">{ __( 'Validation & Cleanup', 'ai-marketing-expert' ) }</label>
 									<CheckboxControl label={ __( 'Skip invalid email format', 'ai-marketing-expert' ) } checked={ importValidation.skip_invalid_format } onChange={ ( v ) => updateImportValidation( 'skip_invalid_format', v ) } />
-									<CheckboxControl label={ __( 'Skip disposable or temporary email', 'ai-marketing-expert' ) } checked={ importValidation.skip_disposable } onChange={ ( v ) => updateImportValidation( 'skip_disposable', v ) } />
 									<CheckboxControl label={ __( 'Skip test, fake, localhost, and placeholder emails', 'ai-marketing-expert' ) } checked={ importValidation.skip_test_fake } onChange={ ( v ) => updateImportValidation( 'skip_test_fake', v ) } />
-									<CheckboxControl label={ __( 'Skip role-based emails like info@, support@, admin@', 'ai-marketing-expert' ) } checked={ importValidation.skip_role_based } onChange={ ( v ) => updateImportValidation( 'skip_role_based', v ) } />
-									<CheckboxControl label={ __( 'Skip suspicious spam-pattern emails', 'ai-marketing-expert' ) } checked={ importValidation.skip_spam_patterns } onChange={ ( v ) => updateImportValidation( 'skip_spam_patterns', v ) } />
-									<CheckboxControl label={ __( 'Check MX records before import', 'ai-marketing-expert' ) } checked={ importValidation.check_mx } onChange={ ( v ) => updateImportValidation( 'check_mx', v ) } />
+									<ExtensionSlot name="email.import.validation" validation={ importValidation } onChange={ updateImportValidation } fallback={ <EmailProPromo feature="validation" inline /> } />
 								</div>
 							) }
 

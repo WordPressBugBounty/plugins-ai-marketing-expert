@@ -131,7 +131,7 @@ const ContentAnalytics = ( { onNavigate } ) => {
 
 	const load = useCallback( async ( range ) => {
 		try {
-			const res = await get( `/content/analytics/overview?days=${ range }` );
+			const res = await get( '/content/analytics/overview', { days: range } );
 			setStats( res );
 		} catch ( e ) {
 			// The Notice above renders whatever useApi captured.
@@ -416,6 +416,42 @@ const ContentAnalytics = ( { onNavigate } ) => {
 						/>
 					) }
 				</Card>
+
+			{ Array.isArray( stats?.low_seo_articles ) && stats.low_seo_articles.length > 0 && (
+				<Card
+					title={ __( 'Needs SEO Improvement', 'ai-marketing-expert' ) }
+					actions={ <span className="aime-card-title__note">{ __( 'Score below 70', 'ai-marketing-expert' ) }</span> }
+				>
+					<div className="aime-table-wrap">
+						<table className="aime-table">
+							<thead>
+								<tr>
+									<th>{ __( 'Title', 'ai-marketing-expert' ) }</th>
+									<th>{ __( 'Status', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'Words', 'ai-marketing-expert' ) }</th>
+									<th className="aime-num">{ __( 'SEO', 'ai-marketing-expert' ) }</th>
+									<th>{ __( 'Action', 'ai-marketing-expert' ) }</th>
+								</tr>
+							</thead>
+							<tbody>
+								{ stats.low_seo_articles.map( ( a ) => (
+									<tr key={ a.id }>
+										<td><strong>{ a.title || __( 'Untitled', 'ai-marketing-expert' ) }</strong></td>
+										<td><span className="aime-badge aime-badge-neutral">{ a.status }</span></td>
+										<td className="aime-num">{ Number( a.actual_word_count || 0 ).toLocaleString() }</td>
+										<td className="aime-num"><span className="aime-low-seo-pill">{ `${ a.seo_score }%` }</span></td>
+										<td>
+											<Button variant="link" onClick={ () => onNavigate( 'edit-article', { id: a.id } ) }>
+												{ __( 'Fix Now →', 'ai-marketing-expert' ) }
+											</Button>
+										</td>
+									</tr>
+								) ) }
+							</tbody>
+						</table>
+					</div>
+				</Card>
+			) }
 
 				<Card
 					title={ __( 'Recent Articles', 'ai-marketing-expert' ) }

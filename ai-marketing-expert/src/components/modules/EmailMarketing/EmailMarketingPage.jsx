@@ -26,17 +26,16 @@ import SubscriberProfile from './SubscriberProfile';
 import Campaigns from './Campaigns';
 import CampaignEditor from './CampaignEditor';
 import CampaignProgress from './CampaignProgress';
-import Automations from './Automations';
-import AutomationEditor from './AutomationEditor';
 import EmailTemplates from './EmailTemplates';
 import EmailLists from './EmailLists';
 import EmailTags from './EmailTags';
 import EmailAnalytics from './EmailAnalytics';
 import ImportExport from './ImportExport';
-import LeadFinder from './LeadFinder';
 import AiTools from './AiTools';
 import SmtpSettings from './SmtpSettings';
 import EmailSettings from './EmailSettings';
+import EmailProPromo from './EmailProPromo';
+import ExtensionSlot from '../../common/ExtensionSlot';
 
 const EmailMarketingPage = () => {
 	const parseHash = () => {
@@ -94,9 +93,9 @@ const EmailMarketingPage = () => {
 			case 'campaign-progress':
 				return <CampaignProgress id={ viewParams.id } sendStartedAt={ viewParams.sendStartedAt } onBack={ () => navigate( 'campaigns' ) } onNavigate={ navigate } />;
 			case 'automations':
-				return <Automations onNavigate={ navigate } />;
+				return <ExtensionSlot name="email.page.automations" fallback={ <EmailProPromo feature="automations" /> } onNavigate={ navigate } />;
 			case 'automation-editor':
-				return <AutomationEditor id={ viewParams.id } initialTab={ viewParams.tab } onBack={ () => navigate( 'automations' ) } onNavigate={ navigate } />;
+				return <ExtensionSlot name="email.page.automation-editor" fallback={ <EmailProPromo feature="automations" /> } id={ viewParams.id } initialTab={ viewParams.tab } onBack={ () => navigate( 'automations' ) } onNavigate={ navigate } />;
 			case 'templates':
 				return <EmailTemplates onNavigate={ navigate } />;
 			case 'lists':
@@ -108,7 +107,7 @@ const EmailMarketingPage = () => {
 			case 'import-export':
 				return <ImportExport />;
 			case 'lead-finder':
-				return <LeadFinder onNavigate={ navigate } />;
+				return <ExtensionSlot name="email.page.lead-finder" fallback={ <EmailProPromo feature="lead-finder" /> } onNavigate={ navigate } />;
 			case 'ai-tools':
 				return <AiTools />;
 			case 'smtp':

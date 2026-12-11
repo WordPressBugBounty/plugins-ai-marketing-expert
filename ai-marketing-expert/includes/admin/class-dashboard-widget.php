@@ -268,7 +268,7 @@ class DashboardWidget {
 		<div class="aime-dw" data-has-active="<?php echo esc_attr( $chatbot['active_count'] > 0 ? '1' : '0' ); ?>">
 
 			<?php $this->render_chatbot_section( $chatbot ); ?>
-			<?php $this->render_automation_section( $auto ); ?>
+			<?php if ( $this->modules->is_active( 'workflow-automation' ) ) { $this->render_automation_section( $auto ); } ?>
 			<?php $this->render_email_section( $email ); ?>
 			<?php $this->render_compact_row( 'seo', __( 'SEO Analyzer', 'ai-marketing-expert' ), $this->get_compact_seo( $seo ), 'ai-marketing-expert-seo' ); ?>
 			<?php $this->render_compact_row( 'content', __( 'Content Generator', 'ai-marketing-expert' ), $this->get_compact_content( $content ), 'ai-marketing-expert-content' ); ?>
@@ -393,7 +393,6 @@ class DashboardWidget {
 	private function render_automation_section( array $data ): void {
 		$active_w = $data['active_workflows'] ?? 0;
 		$runs     = $data['runs_this_month'] ?? 0;
-		$limit    = $data['runs_monthly_limit'] ?? null;
 		$next_run = $data['next_run_at'] ?? null;
 		?>
 		<div class="aime-dw__section aime-dw__section--automation">
@@ -408,11 +407,7 @@ class DashboardWidget {
 				</div>
 				<div class="aime-dw__card">
 					<span class="aime-dw__card-value">
-						<span id="aime-dw-auto-runs"><?php echo esc_html( $runs ); ?></span><span class="aime-dw__card-limit" id="aime-dw-auto-runs-limit"><?php
-						if ( null !== $limit ) {
-							echo '/' . esc_html( $limit );
-						}
-						?></span>
+						<span id="aime-dw-auto-runs"><?php echo esc_html( $runs ); ?></span>
 					</span>
 					<span class="aime-dw__card-label"><?php esc_html_e( 'Runs This Month', 'ai-marketing-expert' ); ?></span>
 				</div>

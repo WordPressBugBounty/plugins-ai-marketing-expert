@@ -1,3 +1,26 @@
+// Extension renderer registry for external add-ons (e.g. Pro Google A2UI WooCommerce surfaces).
+const _renderers = {};
+const _launcherOverlays = [];
+window.aimeChatWidget = {
+	renderers: _renderers,
+	registerRenderer( type, Component ) {
+		if ( ! type || ! Component ) return;
+		_renderers[ type ] = Component;
+		window.dispatchEvent( new CustomEvent( 'aime:chat-renderers-updated', { detail: { type } } ) );
+	},
+	getRenderer( type ) {
+		return _renderers[ type ] || null;
+	},
+	registerLauncherOverlay( Component ) {
+		if ( ! Component || _launcherOverlays.includes( Component ) ) return;
+		_launcherOverlays.push( Component );
+		window.dispatchEvent( new CustomEvent( 'aime:chat-overlays-updated' ) );
+	},
+	getLauncherOverlays() {
+		return _launcherOverlays.slice();
+	},
+};
+
 /**
  * Chatbot Widget — entry point.
  * Mounts the chat widget into #aime-chatbot-widget.
@@ -40,6 +63,8 @@ document.addEventListener( 'DOMContentLoaded', () => {
 		enable_typing_indicator: tc.enable_typing_indicator !== false,
 		enable_read_receipts: tc.enable_read_receipts !== false,
 		leadConfig: raw.leadConfig || {},
+		starter_prompts: Array.isArray( tc.starter_prompts ) ? tc.starter_prompts.filter( Boolean ) : [],
+		proactiveNudge: raw.proactiveNudge || null,
 		visitorId: raw.visitorId || '',
 		siteUrl: raw.siteUrl || '',
 		siteName: raw.siteName || '',
