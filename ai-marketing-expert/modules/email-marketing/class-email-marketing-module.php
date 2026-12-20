@@ -312,7 +312,7 @@ class EmailMarketingModule extends Module {
 	public function add_cron_schedules( array $schedules ): array {
 		$schedules['every_minute'] = array(
 			'interval' => 60,
-			'display'  => __( 'Every Minute', 'ai-marketing-expert' ),
+			'display'  => did_action( 'init' ) ? __( 'Every Minute', 'ai-marketing-expert' ) : 'Every Minute',
 		);
 		return $schedules;
 	}

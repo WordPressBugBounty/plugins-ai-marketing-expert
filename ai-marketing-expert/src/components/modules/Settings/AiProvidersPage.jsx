@@ -239,11 +239,11 @@ const AiProvidersPage = () => {
 	const aiHandleResetHealth = async ( id ) => {
 		setAiResetting( ( prev ) => ( { ...prev, [ id ]: true } ) );
 		try {
-			await apiPost( `/ai/connections/${ id }/reset-health`, {} );
-			toast( __( 'Cooldown cleared — provider is ready again.', 'ai-marketing-expert' ), 'success' );
-			await loadAiConnections();
+			await post( `/ai/connections/${ id }/reset-health`, {} );
+			setNotice( { type: 'success', message: __( 'Cooldown cleared — provider is ready again.', 'ai-marketing-expert' ) } );
+			await loadConnections();
 		} catch ( err ) {
-			toast( err?.message || __( 'Could not clear cooldown.', 'ai-marketing-expert' ), 'error' );
+			setNotice( { type: 'error', message: err?.message || __( 'Could not clear cooldown.', 'ai-marketing-expert' ) } );
 		} finally {
 			setAiResetting( ( prev ) => ( { ...prev, [ id ]: false } ) );
 		}
@@ -258,6 +258,7 @@ const AiProvidersPage = () => {
 				type: result.success ? 'success' : 'error',
 				message: result.message,
 			} );
+			await loadConnections();
 		} catch ( err ) {
 			setAiTestResults( ( prev ) => ( { ...prev, [ id ]: 'fail' } ) );
 			setNotice( { type: 'error', message: err.message } );
@@ -296,6 +297,9 @@ const AiProvidersPage = () => {
 		setAiFetchingModels( true );
 		try {
 			const payload = { provider: aiForm.provider };
+			if ( ! silent ) {
+				payload.refresh = true;
+			}
 			if ( aiForm.api_key ) {
 				payload.api_key = aiForm.api_key;
 			} else if ( aiEditId ) {

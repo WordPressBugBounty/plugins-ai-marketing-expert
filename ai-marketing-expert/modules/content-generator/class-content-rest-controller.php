@@ -242,18 +242,7 @@ class ContentRestController {
 			),
 		) );
 
-		// POST /content/generate/improve
-		register_rest_route( $this->ns, '/content/generate/improve', array(
-			'methods'             => 'POST',
-			'callback'            => array( $c, 'improve_content' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'content'     => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'aime_kses_article' ),
-				'instruction' => array( 'type' => 'string', 'default' => 'Improve this content for clarity and engagement', 'sanitize_callback' => 'sanitize_text_field' ),
-				'tone'        => array( 'type' => 'string', 'default' => 'professional', 'sanitize_callback' => 'sanitize_text_field' ),
-				'article_id'  => array( 'type' => 'integer', 'default' => 0, 'sanitize_callback' => 'absint' ),
-			),
-		) );
+		// POST /content/generate/improve is provided by the separate Pro add-on via aime_content_register_routes.
 
 		// POST /content/generate/seo-optimize
 		register_rest_route( $this->ns, '/content/generate/seo-optimize', array(

@@ -48,8 +48,8 @@ const SocialMediaPage = () => {
 		{ key: 'accounts', label: __( 'Accounts', 'ai-marketing-expert' ), icon: people },
 		{ key: 'posts', label: __( 'Posts', 'ai-marketing-expert' ), icon: postContent },
 		{ key: 'new-post', label: __( 'New Post', 'ai-marketing-expert' ), icon: edit },
-		{ key: 'calendar', label: __( 'Calendar', 'ai-marketing-expert' ), icon: calendar },
-		{ key: 'repurpose', label: __( 'Repurpose', 'ai-marketing-expert' ), icon: reusableBlock },
+		{ key: 'calendar', label: __( 'Calendar', 'ai-marketing-expert' ), icon: calendar, proSlot: 'social.page.calendar' },
+		{ key: 'repurpose', label: __( 'Repurpose', 'ai-marketing-expert' ), icon: reusableBlock, proSlot: 'social.page.repurpose' },
 		{ key: 'settings', label: __( 'Settings', 'ai-marketing-expert' ), icon: cog },
 	];
 

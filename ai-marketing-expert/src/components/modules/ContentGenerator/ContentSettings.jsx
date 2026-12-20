@@ -162,7 +162,7 @@ const ContentSettings = ( { initialTab } ) => {
 			<h2>{ __( 'Content Settings', 'ai-marketing-expert' ) }</h2>
 
 			<Card>
-				{ loading ? <Loader variant="form" /> : <TabPanel tabs={ TABS } initialTabName={ initialTab || undefined }>
+				<TabPanel tabs={ TABS } initialTabName={ initialTab || undefined }>
 					{ ( tab ) => {
 						if ( tab.name === 'generation' ) {
 							return (
@@ -229,7 +229,7 @@ const ContentSettings = ( { initialTab } ) => {
 											name="content.settings.internal-links"
 											checked={ settings.auto_internal_links !== false }
 											onChange={ ( v ) => setField( 'auto_internal_links', v ) }
-											fallback={ <ContentProPromo feature="humanize" inline /> }
+											fallback={ <ContentProPromo feature="internal-links" inline /> }
 										/>
 									</div>
 
@@ -382,7 +382,7 @@ const ContentSettings = ( { initialTab } ) => {
 
 						return null;
 					} }
-				</TabPanel> }
+				</TabPanel>
 			</Card>
 		</div>
 	);

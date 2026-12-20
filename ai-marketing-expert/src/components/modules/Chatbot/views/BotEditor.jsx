@@ -17,6 +17,7 @@ import {
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
 import ExtensionSlot from '../../../common/ExtensionSlot';
+import ChatbotProPromo from '../ChatbotProPromo';
 import LivePreviewWidget from './LivePreviewWidget';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
@@ -532,6 +533,7 @@ const BotEditor = ( { id, onBack, onNavigate } ) => {
 										name="chatbot.editor.proactive_nudge"
 										themeConfig={ { proactive_nudge: bot.proactive_nudge } }
 										setThemeField={ ( k, v ) => setField( k, v ) }
+										fallback={ <ChatbotProPromo feature="proactive-nudge" inline /> }
 									/>
 								</div>
 							);

@@ -51,12 +51,12 @@ const SeoPage = () => {
 		{ key: 'dashboard', label: __( 'Analytics', 'ai-marketing-expert' ), icon: chartBar },
 		{ key: 'keyword-research', label: __( 'Keyword Research', 'ai-marketing-expert' ), icon: search },
 		{ key: 'keyword-vault', label: __( 'Keyword Vault', 'ai-marketing-expert' ), icon: postContent },
-		{ key: 'topic-map', label: __( 'Topic Map', 'ai-marketing-expert' ), icon: category },
+		{ key: 'topic-map', label: __( 'Topic Map', 'ai-marketing-expert' ), icon: category, proSlot: 'seo.page.topic-map' },
 		{ key: 'on-page-audit', label: __( 'On-Page Audit', 'ai-marketing-expert' ), icon: page },
-		{ key: 'content-calendar', label: __( 'Content Calendar', 'ai-marketing-expert' ), icon: calendar },
-		{ key: 'link-building', label: __( 'Link Building', 'ai-marketing-expert' ), icon: link },
-		{ key: 'rank-tracker', label: __( 'Rank Tracker', 'ai-marketing-expert' ), icon: chartBar },
-		{ key: 'automation', label: __( 'Automation', 'ai-marketing-expert' ), icon: backup },
+		{ key: 'content-calendar', label: __( 'Content Calendar', 'ai-marketing-expert' ), icon: calendar, proSlot: 'seo.page.content-calendar' },
+		{ key: 'link-building', label: __( 'Link Building', 'ai-marketing-expert' ), icon: link, proSlot: 'seo.page.link-building' },
+		{ key: 'rank-tracker', label: __( 'Rank Tracker', 'ai-marketing-expert' ), icon: chartBar, proSlot: 'seo.page.rank-tracker' },
+		{ key: 'automation', label: __( 'Automation', 'ai-marketing-expert' ), icon: backup, proSlot: 'seo.page.automation' },
 		{ key: 'settings', label: __( 'Settings', 'ai-marketing-expert' ), icon: cog },
 	];
 

@@ -31,13 +31,6 @@ class PostController {
 
 	private static function bump_cache_version(): void {
 		wp_cache_set( 'version', (string) microtime( true ), self::CACHE_GROUP, self::CACHE_TTL );
-		wp_cache_flush();
-		if ( has_action( 'litespeed_purge' ) ) {
-			do_action( 'litespeed_purge' );
-		}
-		if ( class_exists( '\LiteSpeed\Purge' ) && method_exists( '\LiteSpeed\Purge', 'purge_all' ) ) {
-			\LiteSpeed\Purge::purge_all();
-		}
 	}
 
 	private static function build_cache_key( string $prefix, array $parts = array() ): string {
@@ -325,11 +318,11 @@ class PostController {
 		$source_type  = sanitize_text_field( $request->get_param( 'source_type' ) ?: 'manual' );
 		$source_id    = absint( $request->get_param( 'source_id' ) ) ?: null;
 
-		// Determine status.
+		// Determine initial status.
+		// Keep 'draft' for publish_now so SocialPublisherService::publish_post()
+		// can atomically claim it ('draft' -> 'publishing' -> 'published'/'failed').
 		$status = 'draft';
-		if ( $publish_now ) {
-			$status = 'publishing';
-		} elseif ( $scheduled_at ) {
+		if ( ! $publish_now && $scheduled_at ) {
 			$status = ! empty( $settings['approval_workflow'] ) ? 'approval_pending' : 'scheduled';
 		}
 

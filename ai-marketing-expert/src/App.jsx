@@ -13,6 +13,7 @@ import ContentGeneratorPage from './components/modules/ContentGenerator/ContentG
 import SocialMediaPage from './components/modules/SocialMedia/SocialMediaPage';
 import SeoPage from './components/modules/Seo/SeoPage';
 import ChatbotPage from './components/modules/Chatbot/ChatbotPage';
+import SiteAnalyticsPage from './components/modules/SiteAnalytics/SiteAnalyticsPage';
 import WorkflowAutomationPromo from './components/modules/WorkflowAutomationPromo';
 import AiProvidersPage from './components/modules/Settings/AiProvidersPage';
 import SettingsPage from './components/modules/Settings/SettingsPage';
@@ -72,6 +73,11 @@ const App = () => {
 	// ── Chatbot (with internal sidebar) ─────────────────────
 	if ( currentPage === 'ai-marketing-expert-chatbot' ) {
 		return <ChatbotPage />;
+	}
+
+	// ── Site Analytics (with internal sidebar) ──────────────
+	if ( currentPage === 'ai-marketing-expert-analytics' ) {
+		return <SiteAnalyticsPage />;
 	}
 
 	// ── Workflow Automation (Pro add-on overview when Pro is not active) ──

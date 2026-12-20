@@ -210,8 +210,14 @@ class PublisherService {
 		// Meta title / description (Yoast / Rank Math / All-in-One SEO support).
 		$this->set_seo_meta( $wp_post_id, $article, $focus_keyword );
 
-		// Update article row.
-		$article_status = 'future' === $post_status ? 'scheduled' : 'published';
+		// Update article row (keep drafts as 'draft', scheduled as 'scheduled', live as 'published').
+		if ( 'future' === $post_status ) {
+			$article_status = 'scheduled';
+		} elseif ( 'draft' === $post_status || 'pending' === $post_status ) {
+			$article_status = 'draft';
+		} else {
+			$article_status = 'published';
+		}
 
 		$wpdb->update(
 			$table,

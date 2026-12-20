@@ -74,6 +74,7 @@ class ChatService {
 		$actions         = $this->parse_actions( $ai_content, $enable_buy_now );
 		$actions         = (array) apply_filters( 'aime_chatbot_response_actions', $actions, $conversation, $visitor_message, $ai_content, $enable_buy_now );
 		$ai_content      = $this->strip_action_tags( $ai_content );
+		$ai_content      = (string) apply_filters( 'aime_chatbot_response_content', $ai_content, $actions, $conversation, $visitor_message );
 
 		// Never store/show an empty bubble. If the model replied with only an
 		// action tag, substitute a short lead-in; with no actions either, treat
@@ -153,7 +154,8 @@ class ChatService {
 		);
 
 		// Privacy protection: Never transmit personal contact details (names, emails) to third-party AI providers.
-		$parts[] = $system_prompt;
+		$system_prompt = (string) apply_filters( 'aime_chatbot_system_prompt', $system_prompt, $conversation );
+		$parts[]       = $system_prompt;
 
 		// Knowledge context.
 		if ( ! empty( $knowledge ) ) {
@@ -211,7 +213,8 @@ class ChatService {
 				. "If the visitor seems interested in your service/product but hasn't shared contact info, you may include [LEAD_CAPTURE] at the end of your response. "
 				. "If the question requires a human agent, include [HUMAN_HANDOFF] at the end.";
 
-		return implode( "\n", $parts );
+		$prompt = implode( "\n", $parts );
+		return (string) apply_filters( 'aime_chatbot_final_prompt', $prompt, $conversation, $visitor_message, $knowledge );
 	}
 
 	/* ── Default system prompt ───────────────────────── */
@@ -251,7 +254,9 @@ class ChatService {
 			300
 		) );
 
-		return $this->rank_knowledge_entries( $results ?: array(), $query );
+		$ranked = $this->rank_knowledge_entries( $results ?: array(), $query );
+		$limit  = max( 1, min( 30, (int) apply_filters( 'aime_chatbot_max_kb_entries', 12, $bot_id ) ) );
+		return array_slice( $ranked, 0, $limit );
 	}
 
 	private function rank_knowledge_entries( array $entries, string $query ): array {
@@ -313,9 +318,11 @@ class ChatService {
 	}
 
 	private function extract_query_terms( string $query ): array {
-		$words = preg_split( '/[^a-z0-9]+/i', strtolower( $query ) );
+		$lower = function_exists( 'mb_strtolower' ) ? mb_strtolower( $query, 'UTF-8' ) : strtolower( $query );
+		$words = preg_split( '/[^\p{L}\p{N}]+/u', $lower ) ?: array();
 		$words = array_filter( $words, function ( $word ) {
-			return strlen( $word ) >= 2 && ! in_array( $word, array( 'the', 'and', 'for', 'with', 'about', 'show', 'tell', 'what', 'which', 'please' ), true );
+			$len = function_exists( 'mb_strlen' ) ? mb_strlen( $word, 'UTF-8' ) : strlen( $word );
+			return $len >= 2 && ! in_array( $word, array( 'the', 'and', 'for', 'with', 'about', 'show', 'tell', 'what', 'which', 'please' ), true );
 		} );
 
 		return array_values( array_unique( $words ) );
@@ -355,7 +362,7 @@ class ChatService {
 			}
 		}
 		if ( $product_id ) {
-			$lines[] = 'Use [PRODUCT:' . $product_id . '] only when this exact product is recommended.';
+			$lines[] = 'Use [PRODUCT:' . $product_id . '] when recommending this product (keep text brief 1-2 sentences; visual product cards render automatically below your reply).';
 		}
 
 		return implode( "\n", $lines );
@@ -479,7 +486,9 @@ class ChatService {
 
 	private function strip_action_tags( string $content ): string {
 		$content = str_replace( array( '[LEAD_CAPTURE]', '[HUMAN_HANDOFF]' ), '', $content );
-		$content = preg_replace( '/\[PRODUCT:\d+\]/', '', $content );
+		$content = (string) preg_replace( '/\[PRODUCT:\d+\]/', '', $content );
+		$content = (string) preg_replace( "/\r\n|\r/", "\n", $content );
+		$content = (string) preg_replace( "/\n{3,}/", "\n\n", $content );
 		return trim( $content );
 	}
 }

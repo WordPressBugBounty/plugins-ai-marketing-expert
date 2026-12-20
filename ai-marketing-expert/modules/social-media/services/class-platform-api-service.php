@@ -544,7 +544,11 @@ class PlatformApiService {
 
 			// If it's a token parse error or OAuth error, try next endpoint
 			$last_error = $result['message'] ?? '';
-			if ( false !== strpos( $last_error, 'Cannot parse access token' ) || false !== strpos( $last_error, 'OAuthException' ) ) {
+			if ( false !== stripos( $last_error, 'Cannot parse access token' )
+				|| false !== stripos( $last_error, 'OAuthException' )
+				|| false !== stripos( $last_error, 'Invalid OAuth' )
+				|| false !== stripos( $last_error, 'access token' )
+			) {
 				continue;
 			}
 
@@ -867,6 +871,11 @@ class PlatformApiService {
 			return null;
 		}
 
+		// Ensure download_url() is loaded in WP-Cron and REST contexts.
+		if ( ! function_exists( 'download_url' ) ) {
+			require_once ABSPATH . 'wp-admin/includes/file.php';
+		}
+
 		// Download image to local.
 		$tmp = download_url( $image_url, 30 );
 		if ( is_wp_error( $tmp ) ) {
@@ -881,16 +890,25 @@ class PlatformApiService {
 		}
 
 		$file_data  = file_get_contents( $tmp );
+		$mime_type  = function_exists( 'mime_content_type' ) ? (string) mime_content_type( $tmp ) : 'image/jpeg';
 		$media_data = base64_encode( $file_data );
 		wp_delete_file( $tmp );
 
-		$url          = 'https://upload.twitter.com/1.1/media/upload.json';
+		// Use X API v2 media upload endpoint (v1.1 upload.twitter.com was sunsetted).
+		$url          = 'https://api.x.com/2/media/upload';
 		$oauth_header = $this->build_x_oauth_header( 'POST', $url, array(), $api_key, $api_secret, $token, $token_secret );
 
 		$response = wp_remote_post( $url, array(
 			'timeout' => 60,
-			'headers' => array( 'Authorization' => $oauth_header ),
-			'body'    => array( 'media_data' => $media_data ),
+			'headers' => array(
+				'Authorization' => $oauth_header,
+				'Content-Type'  => 'application/json',
+			),
+			'body'    => wp_json_encode( array(
+				'media'          => $media_data,
+				'media_category' => 'tweet_image',
+				'media_type'     => $mime_type ?: 'image/jpeg',
+			) ),
 		) );
 
 		if ( is_wp_error( $response ) ) {
@@ -898,7 +916,7 @@ class PlatformApiService {
 		}
 
 		$body = json_decode( wp_remote_retrieve_body( $response ), true );
-		return $body['media_id_string'] ?? null;
+		return (string) ( $body['data']['id'] ?? $body['media_id_string'] ?? '' ) ?: null;
 	}
 
 	/**

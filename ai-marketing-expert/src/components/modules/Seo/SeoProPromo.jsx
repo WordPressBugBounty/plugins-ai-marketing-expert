@@ -1,11 +1,9 @@
 /**
- * SeoProPromo — Informational Pro Add-on Overview for SEO Analyzer extensions.
+ * SeoProPromo — Informational Pro Add-on Overview & Inline Notes for SEO Analyzer extensions.
  */
 
 import { __ } from '@wordpress/i18n';
-import Card from '../../common/Card';
-
-const PRO_URL = 'https://wpthemespace.com/ai-marketing-expert/';
+import ProPromoCard from '../../common/ProPromoCard';
 
 const COPY = {
 	'topic-map': {
@@ -35,96 +33,61 @@ const COPY = {
 	'link-building': {
 		title: __( 'Link Building & Outreach Pipeline', 'ai-marketing-expert' ),
 		desc: __(
-			'Manage backlink prospects, generate personalized outreach pitches with AI, and monitor live link status in one CRM-style pipeline.',
+			'Manage backlink prospects, generate personalized outreach pitches with AI, and track link status from prospect to live placement in one CRM-style pipeline.',
 			'ai-marketing-expert'
 		),
 		bullets: [
 			__( 'AI-powered link prospect suggestions and outreach email drafts', 'ai-marketing-expert' ),
 			__( 'Pipeline stages from prospect to contacted and live backlink', 'ai-marketing-expert' ),
-			__( 'Domain authority & anchor text tracking', 'ai-marketing-expert' ),
+			__( 'Target URL, anchor text, and outreach note tracking', 'ai-marketing-expert' ),
 		],
 	},
 	'rank-tracker': {
-		title: __( 'Daily Keyword Rank Tracker', 'ai-marketing-expert' ),
+		title: __( 'Keyword Rank & Visibility Monitor', 'ai-marketing-expert' ),
 		desc: __(
-			'Monitor your search rankings automatically every day with historical position trend charts, winners/losers alerts, and bulk rank checks.',
+			'Track target keywords, log ranking history over time, and visualize position movements with trend charts and scheduled checks in AI Marketing Expert Pro.',
 			'ai-marketing-expert'
 		),
 		bullets: [
-			__( 'Automated daily WP-Cron rank tracking across target keywords', 'ai-marketing-expert' ),
-			__( 'Historical ranking trend charts and position movement insights', 'ai-marketing-expert' ),
-			__( 'On-demand bulk rank checks and SERP snapshot history', 'ai-marketing-expert' ),
+			__( 'Centralized target keyword tracking with position history', 'ai-marketing-expert' ),
+			__( 'Visual ranking trend charts and movement summaries', 'ai-marketing-expert' ),
+			__( 'Scheduled WP-Cron checks and on-demand keyword updates', 'ai-marketing-expert' ),
 		],
 	},
 	automation: {
 		title: __( 'SEO Automation & Site-Wide Batch Audits', 'ai-marketing-expert' ),
 		desc: __(
-			'Run automated site-wide SEO audits, schedule recurring optimization tasks, and auto-audit new or updated posts on save.',
+			'Run automated site-wide SEO audits, auto-generate missing meta titles and descriptions, and audit new or updated posts automatically on save.',
 			'ai-marketing-expert'
 		),
 		bullets: [
-			__( 'Site-wide batch on-page SEO audits across all posts and pages', 'ai-marketing-expert' ),
-			__( 'Hourly scheduled SEO automation jobs and health monitoring', 'ai-marketing-expert' ),
-			__( 'Automatic post-save SEO audit triggers and Entity SEO schema checks', 'ai-marketing-expert' ),
+			__( 'Site-wide batch on-page SEO audits across posts, pages, and products', 'ai-marketing-expert' ),
+			__( 'Scheduled SEO automation jobs and health monitoring', 'ai-marketing-expert' ),
+			__( 'Automatic post-save SEO audit triggers and Entity SEO checks', 'ai-marketing-expert' ),
 		],
+	},
+	'auto-rank': {
+		title: __( 'Automated SEO Audits & Rank Monitoring', 'ai-marketing-expert' ),
+		desc: __(
+			'Enable automatic post-save SEO audits, bulk meta generation, and scheduled keyword rank checks in AI Marketing Expert Pro.',
+			'ai-marketing-expert'
+		),
 	},
 };
 
-const SeoProPromo = ( { feature = 'rank-tracker' } ) => {
+const SeoProPromo = ( { feature = 'rank-tracker', inline = false } ) => {
 	const info = COPY[ feature ] || COPY[ 'rank-tracker' ];
 
 	return (
-		<div style={ { maxWidth: '860px', margin: '12px auto 32px' } }>
-			<Card>
-				<div style={ { padding: '26px 22px', borderLeft: '4px solid #be123c' } }>
-					<span
-						style={ {
-							display: 'inline-block',
-							padding: '4px 12px',
-							borderRadius: '999px',
-							background: '#be123c',
-							color: '#ffffff',
-							fontWeight: 700,
-							fontSize: '11px',
-							letterSpacing: '0.04em',
-							textTransform: 'uppercase',
-							marginBottom: '12px',
-						} }
-					>
-						{ __( 'AI Marketing Expert Pro Add-on', 'ai-marketing-expert' ) }
-					</span>
-					<h2 style={ { margin: '0 0 10px', fontSize: '22px', color: '#881337' } }>{ info.title }</h2>
-					<p style={ { margin: '0 0 18px', fontSize: '14.5px', lineHeight: 1.6, color: '#4b5563' } }>
-						{ info.desc }
-					</p>
-					<ul style={ { margin: '0 0 22px', paddingLeft: '20px', lineHeight: 1.8, color: '#374151' } }>
-						{ info.bullets.map( ( b, i ) => (
-							<li key={ i }>{ b }</li>
-						) ) }
-					</ul>
-					<div style={ { display: 'flex', gap: '10px', flexWrap: 'wrap' } }>
-						<a
-							href={ PRO_URL }
-							target="_blank"
-							rel="noopener noreferrer"
-							className="button button-primary button-hero"
-							style={ { textDecoration: 'none', background: '#be123c', borderColor: '#be123c' } }
-						>
-							{ __( 'Upgrade to AI Marketing Expert Pro →', 'ai-marketing-expert' ) }
-						</a>
-						<a
-							href="https://wpthemespace.com/ai-marketing-expert-docs"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="button button-secondary button-hero"
-							style={ { textDecoration: 'none' } }
-						>
-							{ __( 'View Documentation', 'ai-marketing-expert' ) }
-						</a>
-					</div>
-				</div>
-			</Card>
-		</div>
+		<ProPromoCard
+			title={ info.title }
+			description={ info.desc }
+			bullets={ info.bullets || [] }
+			medium={ `seo_${ feature }` }
+			campaign="seo_pro"
+			accent="#B45309"
+			inline={ inline }
+		/>
 	);
 };
 

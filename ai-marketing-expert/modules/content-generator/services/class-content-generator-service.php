@@ -639,7 +639,7 @@ class ContentGeneratorService {
 
 		if ( null === $content ) {
 			$placeholders = array();
-			return $content;
+			return '';
 		}
 
 		return $content;

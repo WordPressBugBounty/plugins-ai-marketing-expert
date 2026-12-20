@@ -28,6 +28,7 @@ const ROOM = {
 	seo:      '#B45309',
 	chatbot:  '#7C3AED',
 	social:   '#0E7490',
+	analytics: '#2563EB',
 	workflow: '#1B5E20',
 };
 
@@ -290,6 +291,22 @@ const OverviewPage = () => {
 	const [ rangeDays, setRangeDays ] = useState( 30 );
 	const [ activeSeries, setActiveSeries ] = useState( null );
 	const [ balancedScale, setBalancedScale ] = useState( true );
+	const [ checklistDismissed, setChecklistDismissed ] = useState( () => {
+		try {
+			return window.localStorage.getItem( 'aime:quickstart-dismissed' ) === '1';
+		} catch ( e ) {
+			return false;
+		}
+	} );
+
+	const dismissChecklist = () => {
+		setChecklistDismissed( true );
+		try {
+			window.localStorage.setItem( 'aime:quickstart-dismissed', '1' );
+		} catch ( e ) {
+			// Ignore storage errors.
+		}
+	};
 
 	useEffect( () => {
 		loadStats();
@@ -372,6 +389,7 @@ const OverviewPage = () => {
 	const chatbot        = stats?.modules?.chatbot || {};
 	const social         = stats?.modules?.[ 'social-media' ] || {};
 	const seo            = stats?.modules?.seo || {};
+	const siteAnalytics  = stats?.modules?.[ 'site-analytics' ] || {};
 	const workflow       = stats?.modules?.[ 'workflow-automation' ] || {};
 	const needsAttention = Array.isArray( stats?.needs_attention ) ? stats.needs_attention : [];
 	const growth         = stats?.growth || {};
@@ -381,7 +399,13 @@ const OverviewPage = () => {
 	const showAiProviderConnect = aiProviderCount === 0;
 	const showSmtpConnect       = smtpConnectionCount === 0;
 	const needsFirstSetup       = connectionsLoaded && showAiProviderConnect;
-	const showSetupBanner       = connectionsLoaded && ( showAiProviderConnect || showSmtpConnect );
+	const hasAnyActivity        = Number( content.published_articles || 0 ) > 0
+		|| Number( content.draft_articles || 0 ) > 0
+		|| Number( chatbot.total_conversations || 0 ) > 0
+		|| Number( email.total_contacts || 0 ) > 0
+		|| Number( seo.total_audits || 0 ) > 0;
+	const allStepsDone          = ! showAiProviderConnect && ! showSmtpConnect && hasAnyActivity;
+	const showQuickStart        = connectionsLoaded && ! checklistDismissed && ! allStepsDone;
 
 	const seriesLabels = {
 		email:   __( 'Email', 'ai-marketing-expert' ),
@@ -497,13 +521,21 @@ const OverviewPage = () => {
 			title: __( 'SEO Analyzer', 'ai-marketing-expert' ),
 			color: ROOM.seo,
 			href: menuUrl( 'seo' ),
-			summary: sprintf(
-				/* translators: 1: audits count, 2: avg score, 3: tracked keywords. */
-				__( '%1$s audits · %2$s%% avg score · %3$s tracked.', 'ai-marketing-expert' ),
-				Number( seo.total_audits || 0 ).toLocaleString(),
-				avgSeoScore,
-				Number( seo.tracked_keywords || 0 ).toLocaleString()
-			),
+			summary: Number( seo.tracked_keywords || 0 ) > 0
+				? sprintf(
+					/* translators: 1: audits count, 2: avg score, 3: tracked keywords. */
+					__( '%1$s audits · %2$s%% avg score · %3$s tracked.', 'ai-marketing-expert' ),
+					Number( seo.total_audits || 0 ).toLocaleString(),
+					avgSeoScore,
+					Number( seo.tracked_keywords || 0 ).toLocaleString()
+				)
+				: sprintf(
+					/* translators: 1: audits count, 2: avg score, 3: saved keywords. */
+					__( '%1$s audits · %2$s%% avg score · %3$s keywords.', 'ai-marketing-expert' ),
+					Number( seo.total_audits || 0 ).toLocaleString(),
+					avgSeoScore,
+					Number( seo.total_keywords || 0 ).toLocaleString()
+				),
 		},
 		{
 			key: 'chatbot',
@@ -531,8 +563,20 @@ const OverviewPage = () => {
 				Number( social.published_this_month || 0 ).toLocaleString()
 			),
 		},
-		...( stats?.modules?.[ 'workflow-automation' ]
-			? [ {
+		{
+			key: 'analytics',
+			title: __( 'Site Analytics', 'ai-marketing-expert' ),
+			color: ROOM.analytics,
+			href: menuUrl( 'analytics' ),
+			summary: sprintf(
+				/* translators: 1: today visitors, 2: today pageviews. */
+				__( '%1$s visitors today · %2$s pageviews · cookieless.', 'ai-marketing-expert' ),
+				Number( siteAnalytics.today_visitors || 0 ).toLocaleString(),
+				Number( siteAnalytics.today_pageviews || 0 ).toLocaleString()
+			),
+		},
+		stats?.modules?.[ 'workflow-automation' ]
+			? {
 				key: 'workflow',
 				title: __( 'Workflow Automation', 'ai-marketing-expert' ),
 				color: ROOM.workflow,
@@ -543,8 +587,15 @@ const OverviewPage = () => {
 					Number( workflow.active_workflows || 0 ).toLocaleString(),
 					Number( workflow.runs_last_30_days || 0 ).toLocaleString()
 				),
-			} ]
-			: [] ),
+			}
+			: {
+				key: 'workflow',
+				title: __( 'Workflow Automation', 'ai-marketing-expert' ),
+				badge: __( 'Pro Add-on', 'ai-marketing-expert' ),
+				color: ROOM.workflow,
+				href: menuUrl( 'workflow-automation' ),
+				summary: __( 'Visual drag-and-drop marketing automations, WooCommerce cart recovery & AI workflows.', 'ai-marketing-expert' ),
+			},
 	];
 
 	const aiCalls = Number( aiUsage.calls || 0 );
@@ -608,29 +659,117 @@ const OverviewPage = () => {
 
 			{ error && <Notice type="error" message={ error } /> }
 
-			{ /* ── Compact Setup Prompt (only when unconfigured) ───────── */ }
-			{ showSetupBanner && (
-				<div className="aime-setup-strip" role="region" aria-label={ __( 'Setup checklist', 'ai-marketing-expert' ) }>
-					<div className="aime-setup-strip__copy">
-						<strong>
-							{ needsFirstSetup
-								? __( 'Connect an AI provider key to activate content, SEO, chat, and social generation.', 'ai-marketing-expert' )
-								: __( 'Connect an SMTP service so your email campaigns can be delivered.', 'ai-marketing-expert' ) }
-						</strong>
+			{ /* ── Dismissible 3-Step Quick-Start Checklist ───────────── */ }
+			{ showQuickStart && (
+				<Card className="aime-quickstart-card">
+					<div style={ { padding: '18px 20px' } }>
+						<div style={ { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '12px', marginBottom: '12px' } }>
+							<div>
+								<h2 style={ { margin: 0, fontSize: '15.5px', fontWeight: 700, color: '#0f172a' } }>
+									{ __( 'Quick-Start Checklist', 'ai-marketing-expert' ) }
+								</h2>
+								<p style={ { margin: '2px 0 0', fontSize: '13px', color: '#475569' } }>
+									{ __( 'Complete these 3 quick steps to start generating content, chats, and campaigns.', 'ai-marketing-expert' ) }
+								</p>
+							</div>
+							<button
+								type="button"
+								onClick={ dismissChecklist }
+								aria-label={ __( 'Dismiss quick-start checklist', 'ai-marketing-expert' ) }
+								style={ {
+									background: 'transparent',
+									border: 'none',
+									color: '#64748b',
+									fontSize: '12.5px',
+									cursor: 'pointer',
+									padding: '4px 8px',
+								} }
+							>
+								{ __( 'Dismiss', 'ai-marketing-expert' ) } ×
+							</button>
+						</div>
+
+						<div style={ { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '12px' } }>
+							<div style={ { padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', background: ! showAiProviderConnect ? '#f0fdf4' : '#ffffff' } }>
+								<div style={ { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } }>
+									<span style={ { fontWeight: 700, color: ! showAiProviderConnect ? '#15803d' : '#4338ca' } }>
+										{ ! showAiProviderConnect ? '✓' : '1.' }
+									</span>
+									<strong style={ { fontSize: '13.5px', color: '#0f172a' } }>
+										{ __( 'Start Free with Google Gemini', 'ai-marketing-expert' ) }
+									</strong>
+								</div>
+								<p style={ { margin: '0 0 10px', fontSize: '12.5px', color: '#475569', lineHeight: 1.45 } }>
+									{ ! showAiProviderConnect
+										? __( 'AI provider connected and ready.', 'ai-marketing-expert' )
+										: __( 'Grab a free Google AI Studio key or connect OpenAI / Anthropic / OpenRouter.', 'ai-marketing-expert' ) }
+								</p>
+								{ showAiProviderConnect && (
+									<div style={ { display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' } }>
+										<a href={ menuUrl( 'ai-providers' ) }>
+											<Button variant="primary" size="small">{ __( 'Connect AI Provider', 'ai-marketing-expert' ) }</Button>
+										</a>
+										<a
+											href="https://aistudio.google.com/apikey"
+											target="_blank"
+											rel="noopener noreferrer"
+											style={ { fontSize: '12px', color: '#4338ca', textDecoration: 'none', fontWeight: 600 } }
+										>
+											{ __( 'Get Free Gemini Key →', 'ai-marketing-expert' ) }
+										</a>
+									</div>
+								) }
+							</div>
+
+							<div style={ { padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', background: ! showSmtpConnect ? '#f0fdf4' : '#ffffff' } }>
+								<div style={ { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } }>
+									<span style={ { fontWeight: 700, color: ! showSmtpConnect ? '#15803d' : '#4338ca' } }>
+										{ ! showSmtpConnect ? '✓' : '2.' }
+									</span>
+									<strong style={ { fontSize: '13.5px', color: '#0f172a' } }>
+										{ __( 'Connect SMTP for Emails', 'ai-marketing-expert' ) }
+									</strong>
+								</div>
+								<p style={ { margin: '0 0 10px', fontSize: '12.5px', color: '#475569', lineHeight: 1.45 } }>
+									{ ! showSmtpConnect
+										? __( 'SMTP delivery is configured.', 'ai-marketing-expert' )
+										: __( 'Add Gmail, Brevo, SendGrid, or custom SMTP so email campaigns land in inboxes.', 'ai-marketing-expert' ) }
+								</p>
+								{ showSmtpConnect && (
+									<a href={ `${ menuUrl( 'email' ) }#smtp` }>
+										<Button variant="secondary" size="small">{ __( 'Configure SMTP', 'ai-marketing-expert' ) }</Button>
+									</a>
+								) }
+							</div>
+
+							<div style={ { padding: '12px 14px', borderRadius: '8px', border: '1px solid #e2e8f0', background: hasAnyActivity ? '#f0fdf4' : '#ffffff' } }>
+								<div style={ { display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '6px' } }>
+									<span style={ { fontWeight: 700, color: hasAnyActivity ? '#15803d' : '#4338ca' } }>
+										{ hasAnyActivity ? '✓' : '3.' }
+									</span>
+									<strong style={ { fontSize: '13.5px', color: '#0f172a' } }>
+										{ __( 'Create Your First Asset', 'ai-marketing-expert' ) }
+									</strong>
+								</div>
+								<p style={ { margin: '0 0 10px', fontSize: '12.5px', color: '#475569', lineHeight: 1.45 } }>
+									{ hasAnyActivity
+										? __( 'Your marketing activity is live.', 'ai-marketing-expert' )
+										: __( 'Generate an SEO article, audit a page, or launch a 24/7 AI Chatbot.', 'ai-marketing-expert' ) }
+								</p>
+								{ ! hasAnyActivity && (
+									<div style={ { display: 'flex', gap: '8px', flexWrap: 'wrap' } }>
+										<a href={ `${ menuUrl( 'content' ) }#new-article` }>
+											<Button variant="secondary" size="small">{ __( 'New Article', 'ai-marketing-expert' ) }</Button>
+										</a>
+										<a href={ menuUrl( 'chatbot' ) }>
+											<Button variant="secondary" size="small">{ __( 'Launch Chatbot', 'ai-marketing-expert' ) }</Button>
+										</a>
+									</div>
+								) }
+							</div>
+						</div>
 					</div>
-					<div className="aime-setup-strip__actions">
-						{ showAiProviderConnect && (
-							<a href={ menuUrl( 'ai-providers' ) }>
-								<Button variant="primary">{ __( 'Connect AI Provider', 'ai-marketing-expert' ) }</Button>
-							</a>
-						) }
-						{ showSmtpConnect && (
-							<a href={ `${ menuUrl( 'email' ) }#smtp` }>
-								<Button variant="secondary">{ __( 'Connect SMTP', 'ai-marketing-expert' ) }</Button>
-							</a>
-						) }
-					</div>
-				</div>
+				</Card>
 			) }
 
 			{ /* ── Row 1: 4 Executive KPI Cards ────────────────────────── */ }
@@ -806,7 +945,25 @@ const OverviewPage = () => {
 				{ moduleDirectory.map( ( mod ) => (
 					<a key={ mod.key } href={ mod.href } className="aime-dir-card">
 						<span className="aime-dir-card__accent" style={ { backgroundColor: mod.color } } aria-hidden="true" />
-						<h2 className="aime-dir-card__title">{ mod.title }</h2>
+						<h2 className="aime-dir-card__title" style={ { display: 'flex', alignItems: 'center', gap: '8px' } }>
+							<span>{ mod.title }</span>
+							{ mod.badge && (
+								<span
+									style={ {
+										fontSize: '10px',
+										fontWeight: 700,
+										letterSpacing: '0.04em',
+										textTransform: 'uppercase',
+										padding: '2px 7px',
+										borderRadius: '4px',
+										background: '#eef2ff',
+										color: '#4338ca',
+									} }
+								>
+									{ mod.badge }
+								</span>
+							) }
+						</h2>
 						<p className="aime-dir-card__summary">{ mod.summary }</p>
 						<span className="aime-dir-card__cta">{ __( 'Open →', 'ai-marketing-expert' ) }</span>
 					</a>

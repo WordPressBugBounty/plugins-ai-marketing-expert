@@ -747,25 +747,25 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 		}
 		setPublishing( postStatus );
 		try {
-			// Auto-save first if article has no id yet.
+			// Always save latest edits before publishing (both new AND existing articles!).
 			let articleId = id;
+			let outlineParsed = article.outline || [];
+			if ( typeof outlineParsed === 'string' ) {
+				try { outlineParsed = JSON.parse( outlineParsed ); } catch ( e ) { outlineParsed = []; }
+			}
+			const payload = {
+				...article,
+				word_count_target: article.word_count_target,
+				keywords: article.keywords,
+				category_ids: ( article.categories || [] ).map( Number ),
+				tag_ids: article.tags,
+				outline: outlineParsed,
+				featured_image_url: article.featured_image_url || '',
+				featured_image_id: article.featured_image_id || 0,
+			};
+			delete payload.categories;
+			delete payload.tags;
 			if ( ! articleId ) {
-				let outlineParsed = article.outline || [];
-				if ( typeof outlineParsed === 'string' ) {
-					try { outlineParsed = JSON.parse( outlineParsed ); } catch ( e ) { outlineParsed = []; }
-				}
-				const payload = {
-					...article,
-					word_count_target: article.word_count_target,
-					keywords: article.keywords,
-					category_ids: ( article.categories || [] ).map( Number ),
-					tag_ids: article.tags,
-					outline: outlineParsed,
-					featured_image_url: article.featured_image_url || '',
-					featured_image_id: article.featured_image_id || 0,
-				};
-				delete payload.categories;
-				delete payload.tags;
 				const saved = await post( '/content/articles', payload );
 				if ( saved?.id ) {
 					articleId = saved.id;
@@ -774,6 +774,8 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 					toast( __( 'Could not save article before publishing.', 'ai-marketing-expert' ), 'error' );
 					return;
 				}
+			} else {
+				await put( `/content/articles/${ articleId }`, payload );
 			}
 			const res = await post( `/content/articles/${ articleId }/publish`, { post_status: postStatus } );
 			const successMessages = {
@@ -1015,18 +1017,22 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 								step={ 100 }
 								withInputField
 							/>
-							<SelectControl
-								label={ __( 'Preset', 'ai-marketing-expert' ) }
-								value={ String( article.preset_id || '' ) }
-								options={ presetOptions }
-								onChange={ ( v ) => setField( 'preset_id', v ) }
-							/>
-							<SelectControl
-								label={ __( 'Brand Voice', 'ai-marketing-expert' ) }
-								value={ String( article.brand_voice_id || '' ) }
-								options={ brandVoiceOptions }
-								onChange={ ( v ) => setField( 'brand_voice_id', v ) }
-							/>
+							{ window.aimeSDK?.hasSlot?.( 'content.page.presets' ) && (
+								<SelectControl
+									label={ __( 'Preset', 'ai-marketing-expert' ) }
+									value={ String( article.preset_id || '' ) }
+									options={ presetOptions }
+									onChange={ ( v ) => setField( 'preset_id', v ) }
+								/>
+							) }
+							{ window.aimeSDK?.hasSlot?.( 'content.page.brand-voices' ) && (
+								<SelectControl
+									label={ __( 'Brand Voice', 'ai-marketing-expert' ) }
+									value={ String( article.brand_voice_id || '' ) }
+									options={ brandVoiceOptions }
+									onChange={ ( v ) => setField( 'brand_voice_id', v ) }
+								/>
+							) }
 						</div>
 
 						<div className="aime-structure-toggles">
@@ -1566,7 +1572,7 @@ const ArticleEditor = ( { id, onBack, onNavigate } ) => {
 							</div>
 						</Card>
 
-					{ id && (
+					{ id && ( versions.length > 0 || window.aimeSDK?.hasSlot?.( 'content.editor.humanize' ) ) && (
 						<Card title={ __( 'Versions', 'ai-marketing-expert' ) }>
 							{ versions.length === 0 ? (
 								<p className="aime-empty-text">{ __( 'No saved versions yet.', 'ai-marketing-expert' ) }</p>

@@ -11,13 +11,13 @@ const AiNotice = () => {
 		<p className="aime-ai-notice">
 			{ __( '⚠ AI features are disabled. Please configure an AI provider API key in', 'ai-marketing-expert' ) }{ ' ' }
 			<a href={ `${ window.aimeData?.adminUrl || '/wp-admin/' }admin.php?page=ai-marketing-expert-ai-providers` }>
-				{ __( 'Settings', 'ai-marketing-expert' ) }
+				{ __( 'AI Providers', 'ai-marketing-expert' ) }
 			</a>.
 		</p>
 	);
 };
 
 export const isAiConfigured = () => window.aimeData?.aiConfigured ?? false;
-export const aiDisabledTitle = () => __( 'Please set up an AI provider API key in Settings first.', 'ai-marketing-expert' );
+export const aiDisabledTitle = () => __( 'Please set up an AI provider API key in AI Providers first.', 'ai-marketing-expert' );
 
 export default AiNotice;

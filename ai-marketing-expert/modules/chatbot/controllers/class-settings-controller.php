@@ -31,6 +31,8 @@ class SettingsController {
 		'notify_new_chat'           => false,
 		'notify_email'              => '',
 		'enable_buy_now_link'       => false,
+		'auto_sync_knowledge'       => true,
+		'human_takeover_message'    => 'Human Agent has joined the conversation.',
 	);
 
 	private const THEMES = array( 'default', 'modern', 'minimal' );
@@ -57,6 +59,7 @@ class SettingsController {
 			'global_system_prompt',
 			'default_welcome_message',
 			'consent_message',
+			'human_takeover_message',
 		);
 		foreach ( $text_fields as $field ) {
 			if ( isset( $params[ $field ] ) ) {
@@ -88,6 +91,7 @@ class SettingsController {
 			'enable_read_receipts',
 			'notify_new_chat',
 			'enable_buy_now_link',
+			'auto_sync_knowledge',
 		);
 		foreach ( $bool_fields as $field ) {
 			if ( isset( $params[ $field ] ) ) {

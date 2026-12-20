@@ -1058,8 +1058,14 @@ class AiProvider {
 				$image_models[] = $entry;
 			}
 
-			// Text/content models.
-			if ( in_array( 'generateContent', $methods, true ) ) {
+			// Text/content models (exclude dedicated image/TTS/audio/embedding models).
+			$id_lower = strtolower( $id );
+			if ( in_array( 'generateContent', $methods, true )
+				&& false === strpos( $id_lower, 'imagen' )
+				&& false === strpos( $id_lower, '-image' )
+				&& false === strpos( $id_lower, '-tts' )
+				&& false === strpos( $id_lower, 'embedding' )
+			) {
 				$entry['type'] = 'text';
 				$text_models[] = $entry;
 			}
@@ -1108,8 +1114,10 @@ class AiProvider {
 				continue;
 			}
 
-			// Chat / text model.
-			if ( preg_match( '/^(gpt-|o[0-9]|chatgpt)/i', $id ) ) {
+			// Chat / text model (exclude realtime, audio, TTS, transcribe, instruct).
+			if ( preg_match( '/^(gpt-|o[0-9]|chatgpt)/i', $id )
+				&& ! preg_match( '/-(realtime|audio|tts|transcribe|instruct)\b/i', $id )
+			) {
 				$text_models[] = array( 'id' => $id, 'name' => $id, 'type' => 'text', 'created' => $created );
 			}
 		}
@@ -2533,8 +2541,12 @@ class AiProvider {
 		$generation_config = array(
 			'maxOutputTokens' => $max_tokens,
 			'temperature'     => 0.7,
-			'thinkingConfig'  => array( 'thinkingBudget' => 0 ),
 		);
+
+		// Only Gemini 2.5 Flash variants accept thinkingBudget: 0; Pro, Gemma, and Gemini 3.x/4.x reject or handle thinking differently.
+		if ( preg_match( '/^gemini-2\.5-flash/i', $model ) ) {
+			$generation_config['thinkingConfig'] = array( 'thinkingBudget' => 0 );
+		}
 
 		if ( ! empty( $options['json_mode'] ) ) {
 			$generation_config['responseMimeType'] = 'application/json';
@@ -2674,7 +2686,7 @@ class AiProvider {
 	 * Only these models accept the `reasoning_effort` parameter.
 	 */
 	private static function is_openai_reasoning_model( string $model ): bool {
-		return (bool) preg_match( '/^(o\d|gpt-5)/i', $model );
+		return (bool) preg_match( '/^(o\d|gpt-[5-9])/i', $model );
 	}
 
 	/**
@@ -2793,7 +2805,14 @@ class AiProvider {
 			return self::http_failure( $response, $body['error']['message'] ?? __( 'Anthropic error.', 'ai-marketing-expert' ) );
 		}
 
-		$text = $body['content'][0]['text'] ?? '';
+		$text = '';
+		if ( ! empty( $body['content'] ) && is_array( $body['content'] ) ) {
+			foreach ( $body['content'] as $block ) {
+				if ( is_array( $block ) && ( 'text' === ( $block['type'] ?? '' ) || ( isset( $block['text'] ) && 'thinking' !== ( $block['type'] ?? '' ) ) ) ) {
+					$text .= (string) ( $block['text'] ?? '' );
+				}
+			}
+		}
 		return self::text_result( (string) $text, (array) $body, 'anthropic', (string) ( $body['stop_reason'] ?? '' ) );
 	}
 
@@ -2962,7 +2981,14 @@ class AiProvider {
 			return self::http_failure( $response, $body['error']['message'] ?? __( 'Custom provider error.', 'ai-marketing-expert' ) );
 		}
 
-		$text = $body['content'][0]['text'] ?? '';
+		$text = '';
+		if ( ! empty( $body['content'] ) && is_array( $body['content'] ) ) {
+			foreach ( $body['content'] as $block ) {
+				if ( is_array( $block ) && ( 'text' === ( $block['type'] ?? '' ) || ( isset( $block['text'] ) && 'thinking' !== ( $block['type'] ?? '' ) ) ) ) {
+					$text .= (string) ( $block['text'] ?? '' );
+				}
+			}
+		}
 		return self::text_result( (string) $text, (array) $body, 'anthropic', (string) ( $body['stop_reason'] ?? '' ) );
 	}
 

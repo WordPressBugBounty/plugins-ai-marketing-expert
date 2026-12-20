@@ -12,7 +12,7 @@
  * a hover/focus tooltip, so nothing becomes a guessable glyph.
  */
 
-import { useState, useCallback } from '@wordpress/element';
+import { useState, useCallback, useEffect } from '@wordpress/element';
 import { __ } from '@wordpress/i18n';
 import { Icon } from '@aime/wp-components';
 import { chevronLeft, chevronRight } from '@wordpress/icons';
@@ -29,6 +29,13 @@ const readCollapsed = () => {
 
 const InternalSidebar = ( { items, activeKey, onNavigate, footer, label } ) => {
 	const [ collapsed, setCollapsed ] = useState( readCollapsed );
+	const [ , setExtTick ] = useState( 0 );
+
+	useEffect( () => {
+		const onExtUpdate = () => setExtTick( ( t ) => t + 1 );
+		window.addEventListener( 'aime:extensions-updated', onExtUpdate );
+		return () => window.removeEventListener( 'aime:extensions-updated', onExtUpdate );
+	}, [] );
 
 	const toggle = useCallback( () => {
 		setCollapsed( ( prev ) => {
@@ -67,7 +74,11 @@ const InternalSidebar = ( { items, activeKey, onNavigate, footer, label } ) => {
 			<ul className="aime-sidebar-list">
 				{ items.map( ( item ) => {
 					const isActive = item.key === activeKey;
-					const badge = item.badgeLabel || ( item.badge > 0 ? item.badge : null );
+					const hasProSlot = Boolean( item.proSlot && window.aimeSDK?.getSlot?.( item.proSlot ) );
+					const isProBadge = Boolean( item.proSlot && ! hasProSlot );
+					const badge = isProBadge
+						? __( 'PRO', 'ai-marketing-expert' )
+						: ( item.badgeLabel || ( item.badge > 0 ? item.badge : null ) );
 
 					return (
 						<li key={ item.key }>
@@ -86,7 +97,20 @@ const InternalSidebar = ( { items, activeKey, onNavigate, footer, label } ) => {
 								) }
 								<span className="aime-sidebar-item-label">{ item.label }</span>
 								{ badge !== null && (
-									<span className="aime-sidebar-badge">{ badge }</span>
+									<span
+										className={ `aime-sidebar-badge${ isProBadge ? ' aime-sidebar-badge--pro' : '' }` }
+										style={ isProBadge ? {
+											fontSize: '10px',
+											fontWeight: 700,
+											letterSpacing: '0.04em',
+											padding: '1px 6px',
+											borderRadius: '4px',
+											background: isActive ? 'rgba(255,255,255,0.22)' : '#eef2ff',
+											color: isActive ? '#ffffff' : '#4338ca',
+										} : undefined }
+									>
+										{ badge }
+									</span>
 								) }
 							</button>
 						</li>

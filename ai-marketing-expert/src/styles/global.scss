@@ -158,6 +158,23 @@
 	--wp-components-color-accent-darker-10: #6D28D9;
 }
 
+.aime-app-layout[data-module="site-analytics"] {
+	--aime-primary: #2563EB;
+	--aime-primary-hover: #1D4ED8;
+	--aime-primary-dark: #1E40AF;
+	--aime-primary-light: rgba(37, 99, 235, 0.07);
+	--aime-primary-rgb: 37, 99, 235;
+	--aime-accent: #3B82F6;
+	--aime-accent-light: rgba(59, 130, 246, 0.10);
+	--aime-gradient: linear-gradient(135deg, #2563EB 0%, #3B82F6 100%);
+	--aime-gradient-soft: linear-gradient(135deg, rgba(37, 99, 235, 0.05) 0%, rgba(59, 130, 246, 0.02) 100%);
+	--wp-admin-theme-color: #2563EB;
+	--wp-admin-theme-color-darker-10: #1D4ED8;
+	--wp-admin-theme-color-darker-20: #1E40AF;
+	--wp-components-color-accent: #2563EB;
+	--wp-components-color-accent-darker-10: #1D4ED8;
+}
+
 // ============================================
 // ROOM WAYFINDING SCALE
 // The same five accents as the per-module themes above, but exposed
@@ -17693,6 +17710,354 @@ input.aime-premium-input[type=color]
 	}
 }
 
+/* Conversation View — Live Widget Preview Style */
+.aime-conv-layout {
+	display: grid;
+	grid-template-columns: 300px minmax(0, 1fr);
+	gap: 22px;
+	align-items: start;
+
+	@media (max-width: 960px) {
+		grid-template-columns: 1fr;
+	}
+}
+
+.aime-conv-sidebar {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.aime-conv-meta-list {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+}
+
+.aime-conv-meta-item {
+	display: flex;
+	flex-direction: column;
+	gap: 3px;
+}
+
+.aime-conv-meta-label {
+	font-size: 11px;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.03em;
+	color: var(--aime-text-light);
+}
+
+.aime-conv-meta-value {
+	font-size: 13px;
+	color: var(--aime-text);
+	word-break: break-word;
+}
+
+.aime-conv-meta-link {
+	font-size: 12px;
+	color: var(--aime-primary, #4f46e5);
+	word-break: break-all;
+	text-decoration: none;
+
+	&:hover {
+		text-decoration: underline;
+	}
+}
+
+.aime-conv-takeover-card {
+	&__head {
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		margin-bottom: 6px;
+		font-size: 13px;
+		color: var(--aime-text);
+	}
+
+	&__desc {
+		margin: 0 0 12px;
+		font-size: 12px;
+		line-height: 1.5;
+		color: var(--aime-text-light);
+	}
+}
+
+.aime-conv-live-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #16a34a;
+	flex-shrink: 0;
+
+	&.is-live {
+		background: #ea580c;
+		box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.22);
+	}
+}
+
+.aime-conv-stage {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.aime-conv-widget-header-note {
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+
+	strong {
+		font-size: 13px;
+		font-weight: 600;
+		color: var(--aime-text);
+	}
+
+	span {
+		font-size: 11px;
+		color: var(--aime-text-light);
+	}
+}
+
+.aime-conv-phone {
+	height: 600px;
+	max-width: 680px;
+	width: 100%;
+}
+
+.aime-conv-win-head {
+	justify-content: flex-start;
+}
+
+.aime-conv-win-title {
+	flex: 1;
+	min-width: 0;
+}
+
+.aime-conv-status-dot {
+	display: inline-block;
+	width: 7px;
+	height: 7px;
+	border-radius: 50%;
+	margin-right: 5px;
+	vertical-align: middle;
+}
+
+.aime-conv-visitor-pill {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 3px 9px;
+	border-radius: 999px;
+	white-space: nowrap;
+	max-width: 150px;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.aime-conv-messages {
+	padding: 16px;
+	gap: 12px;
+}
+
+.aime-conv-empty {
+	text-align: center;
+	padding: 40px 16px;
+	font-size: 13px;
+}
+
+.aime-conv-msg-group {
+	display: flex;
+	flex-direction: column;
+}
+
+.aime-conv-msg-row {
+	display: flex;
+	align-items: flex-end;
+	gap: 8px;
+
+	&--visitor {
+		justify-content: flex-end;
+	}
+
+	&--bot {
+		justify-content: flex-start;
+	}
+}
+
+.aime-conv-msg-avatar {
+	width: 28px;
+	height: 28px;
+	border-radius: 50%;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex-shrink: 0;
+	margin-bottom: 18px;
+}
+
+.aime-conv-msg-col {
+	display: flex;
+	flex-direction: column;
+	max-width: 82%;
+
+	&--visitor {
+		align-items: flex-end;
+	}
+
+	&--bot {
+		align-items: flex-start;
+	}
+}
+
+.aime-conv-bubble {
+	max-width: 100%;
+	padding: 10px 14px;
+	font-size: 13.5px;
+	line-height: 1.5;
+
+	.aime-message-content {
+		p {
+			margin: 0 0 8px;
+
+			&:last-child {
+				margin-bottom: 0;
+			}
+		}
+
+		ul,
+		ol {
+			margin: 4px 0 8px 18px;
+			padding: 0;
+		}
+	}
+
+	&.aime-preview-msg--visitor {
+		.aime-message-content a {
+			color: #ffffff;
+			text-decoration: underline;
+		}
+	}
+
+	&.is-agent {
+		border: 1px solid rgba(22, 163, 74, 0.28);
+	}
+}
+
+.aime-conv-msg-footer {
+	display: flex;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 4px;
+	font-size: 11px;
+	padding: 0 2px;
+}
+
+.aime-conv-sender-tag {
+	font-weight: 600;
+
+	&.is-agent {
+		color: #16a34a;
+	}
+}
+
+.aime-conv-kb-btn {
+	font-size: 10.5px;
+	padding: 1px 7px;
+	margin-left: 2px;
+}
+
+.aime-conv-msg-system {
+	display: flex;
+	justify-content: center;
+	margin: 4px 0;
+
+	span {
+		display: inline-block;
+		font-size: 11.5px;
+		padding: 4px 12px;
+		border-radius: 999px;
+		background: var(--aime-conv-system-bg, rgba(148, 163, 184, 0.16));
+		color: var(--aime-conv-system-text, #64748b);
+	}
+}
+
+.aime-conv-input {
+	align-items: center;
+	padding: 10px 12px;
+
+	textarea {
+		flex: 1;
+		min-width: 0;
+		border: 1px solid var(--aime-conv-field-border, rgba(148, 163, 184, 0.35));
+		border-radius: 10px;
+		background: var(--aime-conv-field-bg, #ffffff);
+		color: var(--aime-conv-text, #1f2937);
+		caret-color: var(--aime-conv-text, #1f2937);
+		padding: 9px 12px;
+		font-size: 13px;
+		line-height: 1.4;
+		resize: none;
+		height: 40px;
+		min-height: 40px;
+		max-height: 110px;
+		font-family: inherit;
+		outline: none;
+		box-shadow: none;
+
+		&::placeholder {
+			color: var(--aime-conv-placeholder, #9ca3af);
+			opacity: 1;
+		}
+
+		&:focus {
+			border-color: var(--aime-conv-primary, #4f46e5);
+			box-shadow: 0 0 0 2px rgba(79, 70, 229, 0.18);
+		}
+	}
+
+	button {
+		height: 40px;
+		padding: 0 16px;
+		border-radius: 10px;
+		flex-shrink: 0;
+	}
+}
+
+.aime-conv-takeover-bar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 11px 14px;
+	border-top: 1px solid #e5e7eb;
+	font-size: 12.5px;
+
+	button {
+		border: 0;
+		border-radius: 8px;
+		padding: 7px 14px;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
+		white-space: nowrap;
+		flex-shrink: 0;
+
+		&:disabled {
+			opacity: 0.6;
+			cursor: not-allowed;
+		}
+	}
+}
+
+.aime-conv-closed-bar {
+	text-align: center;
+	padding: 11px 14px;
+	border-top: 1px solid #e5e7eb;
+	font-size: 12.5px;
+	font-weight: 500;
+}
+
 .aime-starter-editor {
 	margin: 14px 0;
 	padding: 14px;
@@ -18082,5 +18447,164 @@ input.aime-premium-input[type=color]
 		font-size: 12px;
 		font-weight: 600;
 		color: #64748b;
+	}
+}
+
+/* ── Global Responsive & Alignment Polish (Scoped to Plugin UI) ── */
+.aime-app,
+.aime-admin,
+.aime-layout {
+	box-sizing: border-box;
+
+	*,
+	*::before,
+	*::after {
+		box-sizing: border-box;
+	}
+
+	.aime-header {
+		flex-flow: row wrap;
+		gap: 10px 16px;
+		min-height: var(--aime-header-height);
+		height: auto;
+	}
+
+	.aime-page-header,
+	.aime-card-header {
+		flex-flow: row wrap;
+		gap: 10px 16px;
+	}
+
+	.aime-card {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	.aime-card-body {
+		min-width: 0;
+		max-width: 100%;
+	}
+
+	// Responsive table wrapper prevents horizontal overflow outside cards.
+	.aime-table-wrap {
+		width: 100%;
+		overflow-x: auto;
+		-webkit-overflow-scrolling: touch;
+	}
+
+	// Fix WordPress CheckboxControl stair-stepping in horizontal flex rows
+	// (WP core removes margin-bottom only on :last-child, offsetting earlier checkboxes).
+	.components-checkbox-control {
+		margin-bottom: 0;
+
+		.components-base-control__field {
+			margin-bottom: 0;
+			display: inline-flex;
+			align-items: center;
+		}
+	}
+
+	// Period pill bars & tab groups wrap cleanly on narrow screens.
+	.aime-site-analytics-periods,
+	.aime-tabs {
+		flex-flow: row wrap;
+	}
+
+	// WooCommerce Bulk Product AI Writer — uniform baseline & responsive grid.
+	.aime-woo-settings-grid {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+		gap: 14px 16px;
+		align-items: end;
+		margin-bottom: 16px;
+		width: 100%;
+	}
+
+	.aime-woo-settings-field {
+		min-width: 0;
+		max-width: 100%;
+
+		.components-base-control,
+		.components-base-control__field {
+			margin-bottom: 0 !important;
+			width: 100%;
+			max-width: 100%;
+		}
+
+		.components-base-control__label {
+			display: block;
+			font-size: 11px;
+			font-weight: 500;
+			text-transform: uppercase;
+			letter-spacing: 0.02em;
+			line-height: 1.4;
+			margin-bottom: 6px;
+			color: #1e293b;
+		}
+
+		input[type="text"].components-text-control__input,
+		select.components-select-control__input {
+			width: 100%;
+			max-width: 100%;
+			height: 40px;
+			min-height: 40px;
+			box-sizing: border-box;
+		}
+	}
+
+	.aime-woo-fields-row {
+		display: flex;
+		flex-flow: row wrap;
+		align-items: center;
+		gap: 12px 22px;
+		padding-top: 12px;
+		border-top: 1px solid #f1f5f9;
+
+		.aime-woo-fields-label {
+			font-size: 12.5px;
+			font-weight: 600;
+			color: #475569;
+			line-height: 20px;
+			margin: 0;
+		}
+
+		.components-base-control,
+		.components-checkbox-control,
+		.components-base-control__field {
+			margin: 0 !important;
+			padding: 0;
+			display: inline-flex;
+			align-items: center;
+		}
+
+		.components-checkbox-control__input-container {
+			display: inline-flex;
+			align-items: center;
+			margin-right: 8px;
+		}
+
+		.components-checkbox-control__label {
+			line-height: 20px;
+			margin: 0;
+		}
+	}
+
+	@media (max-width: 782px) {
+		.aime-content {
+			padding: 16px;
+		}
+
+		.aime-table-toolbar {
+			justify-content: flex-start;
+
+			.components-search-control {
+				flex: 1 1 100%;
+				max-width: 100%;
+			}
+		}
+
+		.aime-woo-settings-grid {
+			grid-template-columns: 1fr;
+		}
 	}
 }

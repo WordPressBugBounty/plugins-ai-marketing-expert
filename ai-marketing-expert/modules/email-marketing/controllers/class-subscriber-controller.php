@@ -1039,7 +1039,7 @@ class SubscriberController {
 		return implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 	}
 
-	private function sync_pivot( int $subscriber_id, array $ids, string $type ): void {
+	protected function sync_pivot( int $subscriber_id, array $ids, string $type ): void {
 		global $wpdb;
 		$pivot_table = $wpdb->prefix . 'aime_subscriber_pivot';
 		$ids = array_values( array_unique( array_filter( array_map( 'absint', $ids ) ) ) );
@@ -1109,7 +1109,7 @@ class SubscriberController {
 	 * @param string[] $names Tag titles.
 	 * @return int[] Tag IDs.
 	 */
-	private function resolve_tag_names( array $names ): array {
+	protected function resolve_tag_names( array $names ): array {
 		global $wpdb;
 		$tags_table = $wpdb->prefix . 'aime_tags';
 		$ids        = array();
@@ -1171,7 +1171,7 @@ class SubscriberController {
 		return $meta;
 	}
 
-	private function save_meta( int $subscriber_id, array $fields ): void {
+	protected function save_meta( int $subscriber_id, array $fields ): void {
 		global $wpdb;
 		$meta_table = $wpdb->prefix . 'aime_subscriber_meta';
 		$now        = current_time( 'mysql', true );
@@ -1194,7 +1194,7 @@ class SubscriberController {
 		}
 	}
 
-	private function log_activity( int $subscriber_id, string $action, string $desc ): void {
+	protected function log_activity( int $subscriber_id, string $action, string $desc ): void {
 		global $wpdb;
 		$wpdb->insert( "{$wpdb->prefix}aime_activity_log", array(
 			'object_type' => 'subscriber',

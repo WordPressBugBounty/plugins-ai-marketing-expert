@@ -145,7 +145,7 @@ class SocialMediaModule extends Module {
 		if ( ! isset( $schedules['five_minutes'] ) ) {
 			$schedules['five_minutes'] = array(
 				'interval' => 300,
-				'display'  => __( 'Every Five Minutes', 'ai-marketing-expert' ),
+				'display'  => did_action( 'init' ) ? __( 'Every Five Minutes', 'ai-marketing-expert' ) : 'Every Five Minutes',
 			);
 		}
 		return $schedules;

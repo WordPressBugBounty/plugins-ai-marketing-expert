@@ -21,6 +21,7 @@ import useApi from '../../../hooks/useApi';
 import Card from '../../common/Card';
 import Loader from '../../common/Loader';
 import Notice from '../../common/Notice';
+import EmailProPromo from './EmailProPromo';
 import { formatDateTime } from '../../../utils/datetime';
 
 const providerIconTypes = {
@@ -1224,6 +1225,7 @@ const SmtpSettings = () => {
 
 						{ /* Bounce & Deliverability Section for this Connection */ }
 						{ [ 'gmail', 'outlook', 'custom' ].includes( form.provider ) && (
+							window.aimeSDK?.hasSlot?.( 'email.settings.bounce' ) ? (
 							<div style={ { marginTop: 16, padding: '14px 16px', background: '#f8fafc', border: '1px solid #cbd5e1', borderRadius: 8 } }>
 								<div style={ { display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: form.bounce_imap?.enabled ? 12 : 0 } }>
 									<div style={ { fontWeight: 600, fontSize: 13, display: 'flex', alignItems: 'center', gap: 6 } }>
@@ -1432,8 +1434,10 @@ const SmtpSettings = () => {
 										</div>
 									) }
 								</div>
+							) : (
+								<EmailProPromo feature="deliverability" inline />
 							)
-						}
+						) }
 
 						{ [ 'brevo', 'sendgrid', 'mailgun', 'amazon_ses', 'postmark', 'sparkpost', 'resend' ].includes( form.provider ) && (
 							<div style={ { marginTop: 16, padding: '12px 14px', background: '#eff6ff', border: '1px solid #bfdbfe', borderRadius: 8, display: 'flex', alignItems: 'center', gap: 10 } }>

@@ -128,7 +128,7 @@ final class Plugin {
 			}
 			$schedules['every_minute'] = array(
 				'interval' => $interval,
-				'display'  => __( 'Every Minute', 'ai-marketing-expert' ),
+				'display'  => did_action( 'init' ) ? __( 'Every Minute', 'ai-marketing-expert' ) : 'Every Minute',
 			);
 		}
 		return $schedules;
@@ -152,6 +152,10 @@ final class Plugin {
 			require_once AIME_PLUGIN_DIR . 'includes/admin/class-dashboard-widget.php';
 			$this->dashboard_widget = new DashboardWidget( $this->modules );
 		}
+
+		// Register WordPress 6.9+ / 7.x Abilities API & MCP Adapter bridge (zero overhead on older WP).
+		require_once AIME_PLUGIN_DIR . 'includes/class-abilities-bridge.php';
+		AbilitiesBridge::init();
 
 		/**
 		 * Fires after the plugin is fully loaded.
@@ -225,6 +229,10 @@ final class Plugin {
 	 * Handle direct external server cron request (?aime_cron=1&token=...).
 	 */
 	private function handle_external_cron_request(): void {
+		if ( function_exists( 'aime_check_ip_rate_limit' ) && ! aime_check_ip_rate_limit( 'external_cron', 10, MINUTE_IN_SECONDS ) ) {
+			wp_die( 'Too many requests.', 'Too Many Requests', array( 'response' => 429 ) );
+		}
+
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- External server cron request authenticated via secret token.
 		$token    = sanitize_text_field( wp_unslash( $_GET['token'] ?? '' ) );
 		$expected = get_option( 'aime_cron_secret_token' );
@@ -237,9 +245,8 @@ final class Plugin {
 			wp_die( 'Unauthorized: invalid cron token.', 'Unauthorized', array( 'response' => 403 ) );
 		}
 
+		// aime_minutely_tasks runs email queue & automations under an atomic overlap lock.
 		do_action( 'aime_minutely_tasks' );
-		do_action( 'aime_process_email_queue' );
-		do_action( 'aime_process_automations' );
 		do_action( 'aime_process_bounce_mailbox' );
 
 		wp_send_json_success( array(

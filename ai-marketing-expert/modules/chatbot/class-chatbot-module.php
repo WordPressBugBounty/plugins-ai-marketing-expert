@@ -687,14 +687,9 @@ class ChatbotModule extends Module {
 			return;
 		}
 
-		// Check if there's an active bot.
+		// Check if there's an active bot matching this page's rules.
 		$bot = $this->get_active_frontend_bot();
 		if ( ! $bot ) {
-			return;
-		}
-
-		// Check page rules.
-		if ( ! $this->should_show_on_page( $bot ) ) {
 			return;
 		}
 
@@ -839,26 +834,31 @@ class ChatbotModule extends Module {
 	private function get_active_frontend_bot(): ?object {
 		global $wpdb;
 		$p = $wpdb->prefix;
-		$cache_key = self::build_cache_key( 'active_frontend_bot' );
-		$cached    = wp_cache_get( $cache_key, self::CACHE_GROUP );
-		if ( false !== $cached ) {
-			return $cached ?: null;
+		$cache_key = self::build_cache_key( 'active_frontend_bots' );
+		$bots      = wp_cache_get( $cache_key, self::CACHE_GROUP );
+		if ( false === $bots ) {
+			$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', "{$p}aime_chatbot_bots" ) );
+			if ( ! $table_exists ) {
+				return null;
+			}
+
+			// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			$bots = $wpdb->get_results( $wpdb->prepare(
+				"SELECT * FROM %i WHERE status = %s ORDER BY id ASC",
+				$wpdb->prefix . 'aime_chatbot_bots',
+				'active'
+			) );
+			$bots = is_array( $bots ) ? $bots : array();
+			wp_cache_set( $cache_key, $bots, self::CACHE_GROUP, self::CACHE_TTL );
 		}
 
-		$table_exists = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', "{$p}aime_chatbot_bots" ) );
-		if ( ! $table_exists ) {
-			return null;
+		foreach ( (array) $bots as $candidate ) {
+			if ( is_object( $candidate ) && $this->should_show_on_page( $candidate ) ) {
+				return $candidate;
+			}
 		}
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-		$bot = $wpdb->get_row( $wpdb->prepare(
-			"SELECT * FROM %i WHERE status = %s ORDER BY id ASC LIMIT 1",
-			$wpdb->prefix . 'aime_chatbot_bots',
-			'active'
-		) );
-		wp_cache_set( $cache_key, $bot ?: null, self::CACHE_GROUP, self::CACHE_TTL );
-
-		return $bot ?: null;
+		return null;
 	}
 
 	/* ── Helper: check page rules ────────────────────── */
@@ -869,7 +869,12 @@ class ChatbotModule extends Module {
 			return true; // No rules = show everywhere.
 		}
 
-		$current_path = wp_parse_url( home_url( add_query_arg( null, null ) ), PHP_URL_PATH ) ?: '/';
+		$request_uri  = isset( $_SERVER['REQUEST_URI'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '/';
+		$current_path = wp_parse_url( $request_uri, PHP_URL_PATH ) ?: '/';
+		$home_path    = rtrim( (string) ( wp_parse_url( home_url( '/' ), PHP_URL_PATH ) ?: '' ), '/' );
+		if ( '' !== $home_path && 0 === strpos( $current_path, $home_path ) ) {
+			$current_path = substr( $current_path, strlen( $home_path ) ) ?: '/';
+		}
 
 		$is_list = array_keys( $rules ) === range( 0, count( $rules ) - 1 );
 		if ( $is_list ) {

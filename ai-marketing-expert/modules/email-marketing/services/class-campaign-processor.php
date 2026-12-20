@@ -956,8 +956,8 @@ class CampaignProcessor {
 					),
 					array( 'id' => $cid )
 				);
-			} else {
-				// All sent (or empty queue edge case).
+			} elseif ( $total > 0 ) {
+				// All sent.
 				$wpdb->update(
 					$campaigns_table,
 					array( 'status' => 'sent', 'note' => null, 'updated_at' => current_time( 'mysql', true ) ),

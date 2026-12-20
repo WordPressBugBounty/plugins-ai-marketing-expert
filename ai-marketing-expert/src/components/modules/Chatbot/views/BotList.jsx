@@ -11,6 +11,7 @@ import Card from '../../../common/Card';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import ConfirmModal from '../../../common/ConfirmModal';
+import ChatbotProPromo from '../ChatbotProPromo';
 import { toast } from '../../../common/Toast';
 
 const BotList = ( { onNavigate } ) => {
@@ -81,6 +82,12 @@ const BotList = ( { onNavigate } ) => {
 					</Button>
 				</div>
 			</div>
+
+			{ window.aimeData?.hasWooCommerce && ! window.aimeSDK?.hasSlot?.( 'chatbot.knowledge.woo-index' ) && (
+				<div style={ { marginBottom: 14 } }>
+					<ChatbotProPromo feature="woo-a2ui" inline />
+				</div>
+			) }
 
 			<Card>
 				<div className="aime-table-toolbar">

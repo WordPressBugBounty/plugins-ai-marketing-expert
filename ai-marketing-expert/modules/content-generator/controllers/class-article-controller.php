@@ -417,9 +417,9 @@ class ArticleController {
 			return new \WP_REST_Response( array( 'message' => __( 'Article not found.', 'ai-marketing-expert' ) ), 404 );
 		}
 
-		// Delete the linked WordPress post (move to trash).
+		// Delete the linked WordPress post (move to trash, never force-delete).
 		if ( ! empty( $article->wp_post_id ) ) {
-			wp_delete_post( (int) $article->wp_post_id, true );
+			wp_delete_post( (int) $article->wp_post_id, false );
 		}
 
 		$wpdb->delete( "{$p}aime_content_articles", array( 'id' => $id ) );
@@ -546,7 +546,7 @@ class ArticleController {
 			// the live WordPress post, otherwise bulk delete orphans it.
 			foreach ( $wp_post_ids as $wp_post_id ) {
 				if ( $wp_post_id && get_post( (int) $wp_post_id ) ) {
-					wp_delete_post( (int) $wp_post_id, true );
+					wp_delete_post( (int) $wp_post_id, false );
 				}
 			}
 

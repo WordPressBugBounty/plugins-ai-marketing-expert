@@ -160,12 +160,12 @@ class OAuthService {
 				}
 				$scopes = 'facebook' === $platform
 					? 'pages_show_list,pages_read_engagement,pages_manage_posts,pages_manage_metadata'
-					: 'instagram_business_basic,instagram_business_content_publish';
+					: 'instagram_basic,instagram_content_publish,pages_show_list,pages_read_engagement';
 				$url = add_query_arg( array(
-					'client_id'    => $app_id,
-					'redirect_uri' => rawurlencode( $callback ),
-					'scope'        => $scopes,
-					'state'        => $state,
+					'client_id'     => $app_id,
+					'redirect_uri'  => $callback,
+					'scope'         => $scopes,
+					'state'         => $state,
 					'response_type' => 'code',
 				), 'https://www.facebook.com/v25.0/dialog/oauth' );
 				return array( 'success' => true, 'url' => $url );
@@ -187,7 +187,7 @@ class OAuthService {
 				$url    = add_query_arg( array(
 					'response_type' => 'code',
 					'client_id'     => $client_id,
-					'redirect_uri'  => rawurlencode( $callback ),
+					'redirect_uri'  => $callback,
 					'state'         => $state,
 					'scope'         => $scopes,
 				), 'https://www.linkedin.com/oauth/v2/authorization' );
@@ -315,9 +315,10 @@ class OAuthService {
 		return array(
 			'success' => true,
 			'tokens'  => array(
-				'access_token'  => $body['access_token'] ?? '',
-				'refresh_token' => $body['refresh_token'] ?? '',
-				'expires_in'    => $body['expires_in'] ?? 3600,
+				'access_token'       => $body['access_token'] ?? '',
+				'refresh_token'      => $body['refresh_token'] ?? '',
+				'expires_in'         => $body['expires_in'] ?? 3600,
+				'instagram_accounts' => is_array( $body['instagram_accounts'] ?? null ) ? $body['instagram_accounts'] : array(),
 			),
 			'profile' => array(
 				'platform_user_id' => (string) ( $body['user_id'] ?? $body['id'] ?? '' ),

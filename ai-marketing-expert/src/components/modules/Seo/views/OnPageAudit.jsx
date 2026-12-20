@@ -224,14 +224,44 @@ const OnPageAudit = ( { onNavigate } ) => {
 	};
 
 	const renderSuggestions = ( suggestions ) => {
-		if ( ! suggestions?.length ) return null;
-		return (
-			<ul className="aime-list">
-				{ suggestions.map( ( s, i ) => (
-					<li key={ i }>{ typeof s === 'string' ? s : s.suggestion || s.text || JSON.stringify( s ) }</li>
-				) ) }
-			</ul>
-		);
+		if ( ! suggestions ) return null;
+		if ( Array.isArray( suggestions ) ) {
+			if ( ! suggestions.length ) return null;
+			return (
+				<ul className="aime-list">
+					{ suggestions.map( ( s, i ) => (
+						<li key={ i }>{ typeof s === 'string' ? s : s.suggestion || s.text || JSON.stringify( s ) }</li>
+					) ) }
+				</ul>
+			);
+		}
+		if ( typeof suggestions === 'object' ) {
+			const items = [];
+			if ( suggestions.title_suggestion ) {
+				items.push( `${ __( 'Title Suggestion:', 'ai-marketing-expert' ) } ${ suggestions.title_suggestion }` );
+			}
+			if ( suggestions.meta_description_suggestion ) {
+				items.push( `${ __( 'Meta Description:', 'ai-marketing-expert' ) } ${ suggestions.meta_description_suggestion }` );
+			}
+			for ( const key of [ 'quick_wins', 'content_suggestions', 'advanced_tips' ] ) {
+				if ( Array.isArray( suggestions[ key ] ) ) {
+					suggestions[ key ].forEach( ( entry ) => {
+						if ( entry ) {
+							items.push( typeof entry === 'string' ? entry : entry.suggestion || entry.text || JSON.stringify( entry ) );
+						}
+					} );
+				}
+			}
+			if ( ! items.length ) return null;
+			return (
+				<ul className="aime-list">
+					{ items.map( ( text, i ) => (
+						<li key={ i }>{ text }</li>
+					) ) }
+				</ul>
+			);
+		}
+		return null;
 	};
 
 	return (

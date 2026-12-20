@@ -46,21 +46,41 @@ class Admin {
 		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ) );
 		add_action( 'admin_init', array( $this, 'redirect_inactive_module_pages' ) );
 		add_filter( 'plugin_action_links_' . AIME_PLUGIN_BASENAME, array( $this, 'plugin_action_links' ) );
+
+		require_once AIME_PLUGIN_DIR . 'includes/admin/class-pro-promo-notice.php';
+		ProPromoNotice::init();
 	}
 
 	/**
 	 * Register admin menu and submenu pages.
 	 */
 	public function register_menu(): void {
-		// Main menu page — Dashboard (position 58 places it cleanly above Appearance without touching core menus).
+		$branding   = apply_filters(
+			'aime_admin_branding',
+			array(
+				'plugin_name'         => '',
+				'menu_title'          => '',
+				'logo_url'            => '',
+				'hide_external_links' => false,
+			)
+		);
+		$page_title = ! empty( $branding['plugin_name'] )
+			? (string) $branding['plugin_name']
+			: __( 'AI Marketing Expert', 'ai-marketing-expert' );
+		$menu_title = ! empty( $branding['menu_title'] )
+			? (string) $branding['menu_title']
+			: ( ! empty( $branding['plugin_name'] ) ? (string) $branding['plugin_name'] : __( 'AI Marketing', 'ai-marketing-expert' ) );
+		$menu_icon  = ! empty( $branding['logo_url'] ) ? esc_url_raw( (string) $branding['logo_url'] ) : 'dashicons-megaphone';
+
+		// Main menu page — Dashboard (position 30 places it cleanly below core content menus: Dashboard, Posts, Media, Pages, Comments).
 		$this->hook_suffix = add_menu_page(
-			__( 'AI Marketing Expert', 'ai-marketing-expert' ),
-			__( 'AI Marketing', 'ai-marketing-expert' ),
+			$page_title,
+			$menu_title,
 			'manage_options',
 			'ai-marketing-expert',
 			array( $this, 'render_app' ),
-			'dashicons-megaphone',
-			58
+			$menu_icon,
+			30
 		);
 
 		$this->hook_suffixes[] = $this->hook_suffix;
@@ -184,6 +204,11 @@ class Admin {
 				'slug'       => 'ai-marketing-expert-seo',
 				'page_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
 				'menu_title' => __( 'SEO Analyzer', 'ai-marketing-expert' ),
+			),
+			'site-analytics'      => array(
+				'slug'       => 'ai-marketing-expert-analytics',
+				'page_title' => __( 'Site Analytics', 'ai-marketing-expert' ),
+				'menu_title' => __( 'Site Analytics', 'ai-marketing-expert' ),
 			),
 			'workflow-automation' => array(
 				'slug'       => 'ai-marketing-expert-workflow-automation',
@@ -422,6 +447,15 @@ class Admin {
 			),
 			'menuSlug'       => 'ai-marketing-expert',
 			'isDebug'        => defined( 'WP_DEBUG' ) && WP_DEBUG,
+			'branding'       => apply_filters(
+				'aime_admin_branding',
+				array(
+					'plugin_name'         => '',
+					'menu_title'          => '',
+					'logo_url'            => '',
+					'hide_external_links' => false,
+				)
+			),
 		);
 	}
 

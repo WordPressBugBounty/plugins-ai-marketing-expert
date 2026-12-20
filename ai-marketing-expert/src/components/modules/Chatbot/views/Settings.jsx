@@ -8,6 +8,7 @@ import { Button, TextControl, TextareaControl, SelectControl, ToggleControl, Tab
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
 import ExtensionSlot from '../../../common/ExtensionSlot';
+import ChatbotProPromo from '../ChatbotProPromo';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import { toast } from '../../../common/Toast';
@@ -85,7 +86,7 @@ const Settings = () => {
 			<h2>{ __( 'Chatbot Settings', 'ai-marketing-expert' ) }</h2>
 
 			<Card>
-				{ loading ? <Loader variant="form" /> : <TabPanel tabs={ TABS }>
+				<TabPanel tabs={ TABS }>
 					{ ( tab ) => {
 						/* General tab */
 						if ( tab.name === 'general' ) {
@@ -102,6 +103,14 @@ const Settings = () => {
 										label={ __( 'Default Welcome Message', 'ai-marketing-expert' ) }
 										value={ settings.default_welcome_message || '' }
 										onChange={ ( v ) => setField( 'default_welcome_message', v ) }
+										__nextHasNoMarginBottom
+									/>
+									<TextControl
+										label={ __( 'Human Takeover Join Message', 'ai-marketing-expert' ) }
+										help={ __( 'Shown in the chat when a human agent takes over. Use {agent_name} to insert the admin name, or write any custom text.', 'ai-marketing-expert' ) }
+										placeholder={ __( 'Human Agent has joined the conversation.', 'ai-marketing-expert' ) }
+										value={ settings.human_takeover_message ?? 'Human Agent has joined the conversation.' }
+										onChange={ ( v ) => setField( 'human_takeover_message', v ) }
 										__nextHasNoMarginBottom
 									/>
 									<SelectControl
@@ -147,6 +156,7 @@ const Settings = () => {
 										name="chatbot.settings.woo-buy-now"
 										checked={ !! settings.enable_buy_now_link }
 										onChange={ ( v ) => setField( 'enable_buy_now_link', v ) }
+										fallback={ <ChatbotProPromo feature="woo-buy-now" inline /> }
 									/>
 									<ToggleControl
 										label={ __( 'Read Receipts', 'ai-marketing-expert' ) }
@@ -255,7 +265,7 @@ const Settings = () => {
 							</div>
 						);
 					} }
-				</TabPanel> }
+				</TabPanel>
 			</Card>
 		</div>
 	);

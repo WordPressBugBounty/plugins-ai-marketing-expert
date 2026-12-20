@@ -155,18 +155,7 @@ class ChatbotRestController {
 			'permission_callback' => array( $this, 'admin_permission' ),
 		) );
 
-		// POST /chatbot/conversations/{id}/takeover
-
-
-		// POST /chatbot/conversations/{id}/message (agent send)
-		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/message', array(
-			'methods'             => 'POST',
-			'callback'            => array( $mc, 'agent_send' ),
-			'permission_callback' => array( $this, 'admin_permission' ),
-			'args'                => array(
-				'content' => array( 'type' => 'string', 'required' => true, 'sanitize_callback' => 'sanitize_textarea_field' ),
-			),
-		) );
+		// POST /chatbot/conversations/{id}/takeover & /message (agent send) are provided by the separate Pro add-on.
 
 		// POST /chatbot/conversations/{id}/close
 		register_rest_route( $this->ns, '/chatbot/conversations/(?P<id>\d+)/close', array(

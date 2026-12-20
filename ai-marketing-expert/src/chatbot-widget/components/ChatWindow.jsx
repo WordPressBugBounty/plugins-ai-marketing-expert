@@ -20,18 +20,21 @@ const ChatWindow = ( { config, chat, onClose } ) => {
 		! chat.leadSubmitted
 	);
 
-	// Initial focus + keyboard handling (Esc to close, Tab focus trap).
+	const onCloseRef = useRef( onClose );
+	onCloseRef.current = onClose;
+
+	// Focus input ONCE on mount (never steal focus on subsequent renders/polls).
 	useEffect( () => {
 		const el = windowRef.current;
 		if ( ! el ) return;
 
-		const focusable = el.querySelector( 'input, textarea, button' );
+		const focusable = el.querySelector( 'textarea, input, button' );
 		focusable?.focus();
 
 		const handleKeyDown = ( e ) => {
 			if ( e.key === 'Escape' ) {
 				e.stopPropagation();
-				onClose();
+				onCloseRef.current?.();
 				return;
 			}
 			if ( e.key !== 'Tab' ) return;
@@ -52,7 +55,7 @@ const ChatWindow = ( { config, chat, onClose } ) => {
 
 		el.addEventListener( 'keydown', handleKeyDown );
 		return () => el.removeEventListener( 'keydown', handleKeyDown );
-	}, [ onClose ] );
+	}, [] );
 
 	return (
 		<div

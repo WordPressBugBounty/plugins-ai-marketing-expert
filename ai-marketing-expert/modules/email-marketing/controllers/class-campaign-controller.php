@@ -499,7 +499,7 @@ class CampaignController {
 			$wpdb->query(
 				$wpdb->prepare(
 					"UPDATE {$p}aime_campaign_emails
-					 SET status = 'pending', note = NULL, scheduled_at = NULL, updated_at = %s
+					 SET status = 'pending', retry_count = 0, note = NULL, scheduled_at = NULL, updated_at = %s
 					 WHERE campaign_id = %d AND status = 'failed'",
 					current_time( 'mysql', true ),
 					$id

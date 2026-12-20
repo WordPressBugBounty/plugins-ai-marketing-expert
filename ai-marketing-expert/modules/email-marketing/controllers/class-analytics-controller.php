@@ -233,7 +233,8 @@ class AnalyticsController {
 		$subscribers_table     = $wpdb->prefix . 'aime_subscribers';
 		$metrics_table         = $wpdb->prefix . 'aime_campaign_url_metrics';
 
-		$this->sync_bounced_subscribers( $campaign_id );
+		// Do NOT mutate subscriber statuses during a read-only GET report request;
+		// temporary SMTP timeouts/rate limits are 'failed', not hard bounces.
 
 		$lists = array( 'counts' => array() );
 		foreach ( array( 'sent', 'opened', 'clicked', 'unsubscribed', 'complained', 'bounced' ) as $key ) {

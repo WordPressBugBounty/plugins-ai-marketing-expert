@@ -83,7 +83,7 @@ const ChatbotPage = () => {
 		{ key: 'bots', label: __( 'Chatbots', 'ai-marketing-expert' ), icon: commentContent },
 		{
 			key: 'conversations',
-			label: __( 'Conversations', 'ai-marketing-expert' ),
+			label: __( 'Inbox', 'ai-marketing-expert' ),
 			icon: people,
 			badge: activeCount || 0,
 		},

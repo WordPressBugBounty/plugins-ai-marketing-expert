@@ -13,6 +13,7 @@ import AiNotice, { isAiConfigured, aiDisabledTitle } from '../../common/AiNotice
 import Loader from '../../common/Loader';
 import Notice from '../../common/Notice';
 import { toast } from '../../common/Toast';
+import SocialProPromo from './SocialProPromo';
 import { SOCIAL_POST_STATUS, SOCIAL_CHAR_LIMITS } from '../../../utils/constants';
 import { browserToSiteWall, siteToBrowserWall, siteTimezone, tzDiffers } from '../../../utils/wallClock';
 
@@ -488,16 +489,21 @@ const PostComposer = ( { id, onBack, onNavigate } ) => {
 								>
 									{ __( '📷 Free Stock Photos', 'ai-marketing-expert' ) }
 								</Button>
-								{ imageGenerating ? (
-									<LoadingBtn>
-										{ __( 'Generating Image...', 'ai-marketing-expert' ) }
-									</LoadingBtn>
-								) : (
-									<Button variant="tertiary" size="compact" onClick={ handleAiImageGenerate } disabled={ ! isAiConfigured() } title={ ! isAiConfigured() ? aiDisabledTitle() : undefined }>
-										{ __( '✨ AI Generate Image', 'ai-marketing-expert' ) }
-									</Button>
+								{ window.aimeSDK?.hasSlot?.( 'social.page.repurpose' ) && (
+									imageGenerating ? (
+										<LoadingBtn>
+											{ __( 'Generating Image...', 'ai-marketing-expert' ) }
+										</LoadingBtn>
+									) : (
+										<Button variant="tertiary" size="compact" onClick={ handleAiImageGenerate } disabled={ ! isAiConfigured() } title={ ! isAiConfigured() ? aiDisabledTitle() : undefined }>
+											{ __( '✨ AI Generate Image', 'ai-marketing-expert' ) }
+										</Button>
+									)
 								) }
 							</div>
+							{ ! window.aimeSDK?.hasSlot?.( 'social.page.repurpose' ) && (
+								<SocialProPromo feature="ai-image" inline />
+							) }
 
 							{ showStockPicker && (
 								<div style={ {

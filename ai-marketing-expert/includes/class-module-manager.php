@@ -69,6 +69,7 @@ class ModuleManager {
 			'content-generator',
 			'email-marketing',
 			'seo',
+			'site-analytics',
 			'social-media',
 		);
 

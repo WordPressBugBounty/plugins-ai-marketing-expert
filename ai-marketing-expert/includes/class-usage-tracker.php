@@ -174,7 +174,16 @@ class UsageTracker {
 	 */
 	public static function estimate_cost( string $provider, string $model, int $prompt_tokens, int $completion_tokens ): ?float {
 		$pricing = self::get_pricing_map();
-		$model_l = strtolower( $model );
+		$model_l = strtolower( trim( $model ) );
+		// Strip OpenRouter vendor prefix (e.g. "openai/gpt-6", "google/gemini-3.8-flash", "anthropic/claude-sonnet-5-5").
+		if ( false !== strpos( $model_l, '/' ) ) {
+			$parts   = explode( '/', $model_l, 2 );
+			$model_l = $parts[1];
+		}
+		// Strip OpenRouter suffix tags like ":free" or ":beta".
+		if ( false !== strpos( $model_l, ':' ) ) {
+			$model_l = explode( ':', $model_l, 2 )[0];
+		}
 
 		$match = null;
 		// Longest prefix wins so "gpt-4o-mini" beats "gpt-4o".
@@ -200,33 +209,49 @@ class UsageTracker {
 	 */
 	private static function get_pricing_map(): array {
 		$map = array(
-			// OpenAI.
-			'gpt-4o-mini'       => array( 0.15, 0.60 ),
-			'gpt-4o'            => array( 2.50, 10.00 ),
-			'gpt-4.1-nano'      => array( 0.10, 0.40 ),
-			'gpt-4.1-mini'      => array( 0.40, 1.60 ),
-			'gpt-4.1'           => array( 2.00, 8.00 ),
-			'gpt-5-nano'        => array( 0.05, 0.40 ),
-			'gpt-5-mini'        => array( 0.25, 2.00 ),
-			'gpt-5'             => array( 1.25, 10.00 ),
-			'o3-mini'           => array( 1.10, 4.40 ),
-			'o4-mini'           => array( 1.10, 4.40 ),
-			// Google.
-			'gemini-2.0-flash-lite' => array( 0.075, 0.30 ),
-			'gemini-2.0-flash'  => array( 0.10, 0.40 ),
+			// OpenAI (GPT-6, GPT-5, GPT-4.1, GPT-4o, o-series).
+			'gpt-6-luna'            => array( 0.10, 0.40 ),
+			'gpt-6.1-terra'         => array( 0.40, 1.60 ),
+			'gpt-6.2-sol'           => array( 1.25, 10.00 ),
+			'gpt-6.3-astra'         => array( 2.50, 15.00 ),
+			'gpt-6'                 => array( 1.25, 10.00 ),
+			'gpt-5-nano'            => array( 0.05, 0.40 ),
+			'gpt-5-mini'            => array( 0.25, 2.00 ),
+			'gpt-5'                 => array( 1.25, 10.00 ),
+			'gpt-4.1-nano'          => array( 0.10, 0.40 ),
+			'gpt-4.1-mini'          => array( 0.40, 1.60 ),
+			'gpt-4.1'               => array( 2.00, 8.00 ),
+			'gpt-4o-mini'           => array( 0.15, 0.60 ),
+			'gpt-4o'                => array( 2.50, 10.00 ),
+			'o3-mini'               => array( 1.10, 4.40 ),
+			'o4-mini'               => array( 1.10, 4.40 ),
+			// Google Gemini (4.x, 3.x, 2.5).
+			'gemini-4-neon'         => array( 0.30, 2.50 ),
+			'gemini-4-hydrogen'     => array( 1.25, 10.00 ),
+			'gemini-4-carbon'       => array( 2.50, 15.00 ),
+			'gemini-3.8-flash'      => array( 0.30, 2.50 ),
+			'gemini-3.5-flash-lite' => array( 0.10, 0.40 ),
+			'gemini-3.1-flash-lite' => array( 0.25, 1.50 ),
+			'gemini-3.1-pro'        => array( 2.00, 12.00 ),
+			'gemini-3-flash'        => array( 0.30, 2.50 ),
+			'gemini-3-pro'          => array( 2.00, 12.00 ),
 			'gemini-2.5-flash-lite' => array( 0.10, 0.40 ),
-			'gemini-2.5-flash'  => array( 0.30, 2.50 ),
-			'gemini-2.5-pro'    => array( 1.25, 10.00 ),
-			'gemini-3.1-flash-lite' => array( 0.10, 0.40 ),
-			'gemini-3.1-pro'    => array( 1.25, 10.00 ),
-			'gemini-3-flash'    => array( 0.30, 2.50 ),
-			'gemini-3-pro'      => array( 1.25, 10.00 ),
-			// Anthropic.
-			'claude-3-5-haiku'  => array( 0.80, 4.00 ),
-			'claude-haiku-4-5'  => array( 1.00, 5.00 ),
-			'claude-sonnet-4-5' => array( 3.00, 15.00 ),
-			'claude-sonnet-4'   => array( 3.00, 15.00 ),
-			'claude-opus-4'     => array( 15.00, 75.00 ),
+			'gemini-2.5-flash'      => array( 0.30, 2.50 ),
+			'gemini-2.5-pro'        => array( 1.25, 10.00 ),
+			// Anthropic Claude (5.5, 5.2, 4.5, 4).
+			'claude-haiku-5-5'      => array( 1.00, 5.00 ),
+			'claude-sonnet-5-5'     => array( 3.00, 15.00 ),
+			'claude-opus-5-5'       => array( 15.00, 75.00 ),
+			'claude-fable-5-2'      => array( 15.00, 75.00 ),
+			'claude-haiku-4-5'      => array( 1.00, 5.00 ),
+			'claude-sonnet-4-5'     => array( 3.00, 15.00 ),
+			'claude-sonnet-4'       => array( 3.00, 15.00 ),
+			'claude-opus-4'         => array( 15.00, 75.00 ),
+			// Popular OpenRouter models.
+			'deepseek-chat'         => array( 0.27, 1.10 ),
+			'deepseek-r1'           => array( 0.55, 2.19 ),
+			'llama-3.3-70b'         => array( 0.23, 0.40 ),
+			'mistral-large'         => array( 2.00, 6.00 ),
 		);
 
 		/**

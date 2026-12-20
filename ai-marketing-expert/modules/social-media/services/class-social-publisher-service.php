@@ -136,8 +136,16 @@ class SocialPublisherService {
 		$p   = $wpdb->prefix;
 		$now = current_time( 'mysql', true );
 
-		// Mark as publishing.
-		$wpdb->update( "{$p}aime_social_posts", array( 'status' => 'publishing', 'updated_at' => $now ), array( 'id' => $post->id ) );
+		// Atomic claim: prevent overlapping WP-Cron runs from double-publishing the same post.
+		$claimed = $wpdb->query( $wpdb->prepare(
+			"UPDATE {$p}aime_social_posts SET status = 'publishing', updated_at = %s WHERE id = %d AND status != 'publishing' AND status != 'published'",
+			$now,
+			(int) $post->id
+		) );
+		if ( ! $claimed ) {
+			$err = __( 'Post is already being published or published.', 'ai-marketing-expert' );
+			return array( 'success' => false, 'error' => $err, 'message' => $err );
+		}
 
 		// Build account object for the API service.
 		$account = (object) array(

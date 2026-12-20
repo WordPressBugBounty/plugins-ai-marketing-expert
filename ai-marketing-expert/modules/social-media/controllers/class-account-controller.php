@@ -216,9 +216,9 @@ class AccountController {
 				), 400 );
 			}
 
-			// Clean, official Graph API query — only request valid fields
+			// Clean, official Graph API query — check both instagram_business_account and connected_instagram_account.
 			$pages_resp = wp_remote_get(
-				'https://graph.facebook.com/v21.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username,name,profile_picture_url}&access_token=' . rawurlencode( $user_token ),
+				'https://graph.facebook.com/v21.0/me/accounts?fields=id,name,access_token,instagram_business_account{id,username,name,profile_picture_url},connected_instagram_account{id,username,name,profile_picture_url}&access_token=' . rawurlencode( $user_token ),
 				array( 'timeout' => 20 )
 			);
 
@@ -240,18 +240,20 @@ class AccountController {
 						$page_token    = $page['access_token'] ?? $user_token;
 						$pages_found[] = $page_name;
 
-						$ig_biz = $page['instagram_business_account'] ?? null;
+						$ig_biz = $page['instagram_business_account'] ?? ( $page['connected_instagram_account'] ?? null );
 
 						// Fallback: If not returned in nested me/accounts, query Page node directly using Page token
 						if ( empty( $ig_biz['id'] ) && ! empty( $page_id ) && ! empty( $page_token ) ) {
 							$page_detail_resp = wp_remote_get(
-								'https://graph.facebook.com/v21.0/' . rawurlencode( $page_id ) . '?fields=id,name,instagram_business_account{id,username,name,profile_picture_url}&access_token=' . rawurlencode( $page_token ),
+								'https://graph.facebook.com/v21.0/' . rawurlencode( $page_id ) . '?fields=id,name,instagram_business_account{id,username,name,profile_picture_url},connected_instagram_account{id,username,name,profile_picture_url}&access_token=' . rawurlencode( $page_token ),
 								array( 'timeout' => 15 )
 							);
 							if ( ! is_wp_error( $page_detail_resp ) ) {
 								$page_detail = json_decode( wp_remote_retrieve_body( $page_detail_resp ), true );
 								if ( ! empty( $page_detail['instagram_business_account']['id'] ) ) {
 									$ig_biz = $page_detail['instagram_business_account'];
+								} elseif ( ! empty( $page_detail['connected_instagram_account']['id'] ) ) {
+									$ig_biz = $page_detail['connected_instagram_account'];
 								}
 							}
 						}
@@ -268,16 +270,36 @@ class AccountController {
 				}
 			}
 
-			// ══ ULTIMATE FALLBACK: Query debug_token granular_scopes to find Instagram accounts directly ══
-			if ( empty( $ig_accounts ) ) {
-				$app_id     = '1910940886538330';
-				$app_secret = '43d3c8dd340e2b923b16d31ef61430cd';
-				$app_token  = $app_id . '|' . $app_secret;
+			// ══ PROXY-DISCOVERED INSTAGRAM ACCOUNTS (via server-side debug_token granular_scopes) ══
+			if ( ! empty( $tokens['instagram_accounts'] ) && is_array( $tokens['instagram_accounts'] ) ) {
+				foreach ( $tokens['instagram_accounts'] as $proxy_ig ) {
+					$pid = sanitize_text_field( (string) ( $proxy_ig['id'] ?? '' ) );
+					if ( '' === $pid || isset( $ig_accounts[ $pid ] ) ) {
+						continue;
+					}
+					$ig_accounts[ $pid ] = array(
+						'id'         => $pid,
+						'name'       => sanitize_text_field( (string) ( $proxy_ig['name'] ?: $proxy_ig['username'] ?: 'Instagram Business' ) ),
+						'avatar_url' => esc_url_raw( (string) ( $proxy_ig['avatar_url'] ?? $proxy_ig['profile_picture_url'] ?? '' ) ),
+						'token'      => $user_token,
+					);
+				}
+			}
 
-				$debug_resp = wp_remote_get(
+			// ══ FALLBACK: Query debug_token granular_scopes only if the site configured its own Meta App credentials ══
+			if ( empty( $ig_accounts ) ) {
+				$social_settings = get_option( 'aime_social_settings', array() );
+				$app_id          = sanitize_text_field( (string) ( $social_settings['facebook_app_id'] ?? '' ) );
+				$app_secret      = '';
+				if ( ! empty( $social_settings['facebook_app_secret'] ) ) {
+					$app_secret = \WPSpace\AiMarketingExpert\Encryption::decrypt( (string) $social_settings['facebook_app_secret'] );
+				}
+				$app_token = ( $app_id && $app_secret ) ? ( $app_id . '|' . $app_secret ) : '';
+
+				$debug_resp = $app_token ? wp_remote_get(
 					'https://graph.facebook.com/v21.0/debug_token?input_token=' . rawurlencode( $user_token ) . '&access_token=' . rawurlencode( $app_token ),
 					array( 'timeout' => 15 )
-				);
+				) : new \WP_Error( 'no_app_creds', 'No Meta app credentials configured.' );
 
 				if ( ! is_wp_error( $debug_resp ) ) {
 					$debug_body      = json_decode( wp_remote_retrieve_body( $debug_resp ), true );

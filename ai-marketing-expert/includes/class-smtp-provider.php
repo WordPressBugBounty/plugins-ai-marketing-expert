@@ -932,6 +932,12 @@ class SmtpProvider {
 				$mail->addCC( trim( str_ireplace( 'Cc:', '', $h ) ) );
 			} elseif ( stripos( $h, 'Bcc:' ) === 0 ) {
 				$mail->addBCC( trim( str_ireplace( 'Bcc:', '', $h ) ) );
+			} elseif ( stripos( $h, 'List-Unsubscribe-Post:' ) === 0 ) {
+				$mail->addCustomHeader( 'List-Unsubscribe-Post', trim( substr( $h, 22 ) ) );
+			} elseif ( stripos( $h, 'List-Unsubscribe:' ) === 0 ) {
+				$mail->addCustomHeader( 'List-Unsubscribe', trim( substr( $h, 17 ) ) );
+			} elseif ( stripos( $h, 'Precedence:' ) === 0 ) {
+				$mail->addCustomHeader( 'Precedence', trim( substr( $h, 11 ) ) );
 			}
 		}
 
@@ -1037,10 +1043,11 @@ class SmtpProvider {
 			) );
 
 			$wpdb->insert( $wpdb->prefix . 'aime_activity_log', array(
-				'subscriber_id' => $sub_id,
-				'type'          => 'bounced',
-				'description'   => sprintf( 'Permanent SMTP rejection: %s', mb_substr( $reason, 0, 255 ) ),
-				'created_at'    => $now,
+				'object_type' => 'subscriber',
+				'object_id'   => $sub_id,
+				'action'      => 'bounced',
+				'description' => sprintf( 'Permanent SMTP rejection: %s', mb_substr( $reason, 0, 255 ) ),
+				'created_at'  => $now,
 			) );
 
 			do_action( 'aime_subscriber_status_change', $sub_id, $old_status, 'bounced' );

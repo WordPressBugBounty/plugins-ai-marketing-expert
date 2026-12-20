@@ -11,6 +11,7 @@ import { apiGet } from '../../../../utils/api';
 import Card from '../../../common/Card';
 import Loader from '../../../common/Loader';
 import ConfirmModal from '../../../common/ConfirmModal';
+import ChatbotProPromo from '../ChatbotProPromo';
 import { toast } from '../../../common/Toast';
 import { PER_PAGE } from '../../../../utils/constants';
 
@@ -27,10 +28,25 @@ const VISITOR_OPTIONS = [
 	{ label: 'Anonymous Only', value: 'anonymous' },
 ];
 
-const STATUS_COLORS = {
-	active: '#4caf50',
-	closed: '#9e9e9e',
-	human_takeover: '#ff9800',
+const STATUS_STYLES = {
+	active: {
+		bg: '#ecfdf5',
+		color: '#065f46',
+		border: '#a7f3d0',
+		dot: '#10b981',
+	},
+	closed: {
+		bg: '#f1f5f9',
+		color: '#475569',
+		border: '#e2e8f0',
+		dot: '#94a3b8',
+	},
+	human_takeover: {
+		bg: '#fff7ed',
+		color: '#c2410c',
+		border: '#fed7aa',
+		dot: '#f97316',
+	},
 };
 
 const STATUS_LABELS = {
@@ -233,11 +249,20 @@ const Conversations = ( { onNavigate } ) => {
 		} ).catch( () => {} );
 	};
 
+	const hasWooCommerce = Boolean( window.aimeData?.hasWooCommerce );
+	const hasProWoo = Boolean( window.aimeSDK?.hasSlot?.( 'chatbot.knowledge.woo-index' ) );
+
 	return (
 		<div className="aime-conversations-list">
 			<div className="aime-page-header">
-				<h2>{ __( 'Conversations', 'ai-marketing-expert' ) } <span className="aime-count">({ total })</span></h2>
+				<h2>{ __( 'Inbox', 'ai-marketing-expert' ) } <span className="aime-count">({ total })</span></h2>
 			</div>
+
+			{ hasWooCommerce && ! hasProWoo && (
+				<div style={ { marginBottom: 14 } }>
+					<ChatbotProPromo feature="woo-a2ui" inline />
+				</div>
+			) }
 
 			<Card>
 				{ /* Bulk actions bar */ }
@@ -270,7 +295,7 @@ const Conversations = ( { onNavigate } ) => {
 					<SearchControl
 						value={ search }
 						onChange={ ( v ) => { setSearch( v ); setPage( 1 ); } }
-						placeholder={ __( 'Search by visitor name or email...', 'ai-marketing-expert' ) }
+						placeholder={ __( 'Search inbox by visitor name or email...', 'ai-marketing-expert' ) }
 						className="aime-search"
 					/>
 					<SelectControl
@@ -296,10 +321,10 @@ const Conversations = ( { onNavigate } ) => {
 				</div>
 
 				{ loading && ! items.length ? (
-					<Loader variant="table" text={ __( 'Loading conversations...', 'ai-marketing-expert' ) } />
+					<Loader variant="table" text={ __( 'Loading inbox...', 'ai-marketing-expert' ) } />
 				) : items.length === 0 ? (
 					<p className="aime-empty-msg">
-						{ __( 'No conversations found.', 'ai-marketing-expert' ) }
+						{ __( 'No messages in your inbox yet.', 'ai-marketing-expert' ) }
 					</p>
 				) : (
 					<>
@@ -354,20 +379,54 @@ const Conversations = ( { onNavigate } ) => {
 												{ conv.visitor_email && <small className="aime-table-sub">{ conv.visitor_email }</small> }
 											</div>
 										</td>
-										<td>{ conv.bot_name || '\u2014' }</td>
-										<td>
-											<span
-												className="aime-status-badge"
-												style={ { background: STATUS_COLORS[ conv.status ] || '#9e9e9e' } }
-											>
-												{ STATUS_LABELS[ conv.status ] || conv.status }
-											</span>
+										<td style={ { whiteSpace: 'nowrap' } }>{ conv.bot_name || '\u2014' }</td>
+										<td style={ { whiteSpace: 'nowrap' } }>
+											{ ( () => {
+												const st = STATUS_STYLES[ conv.status ] || STATUS_STYLES.closed;
+												return (
+													<span
+														className="aime-status-badge"
+														style={ {
+															display: 'inline-flex',
+															alignItems: 'center',
+															gap: '6px',
+															whiteSpace: 'nowrap',
+															padding: '3px 10px',
+															borderRadius: '999px',
+															fontSize: '11.5px',
+															fontWeight: 600,
+															lineHeight: 1.4,
+															background: st.bg,
+															color: st.color,
+															border: `1px solid ${ st.border }`,
+														} }
+													>
+														<span
+															style={ {
+																width: '6px',
+																height: '6px',
+																borderRadius: '50%',
+																background: st.dot,
+																flexShrink: 0,
+															} }
+															aria-hidden="true"
+														/>
+														{ STATUS_LABELS[ conv.status ] || conv.status }
+													</span>
+												);
+											} )() }
 										</td>
-										<td>{ conv.message_count || 0 }</td>
-										<td>{ conv.last_message?.substring( 0, 60 ) || '\u2014' }</td>
-										<td>{ conv.created_at?.split( ' ' )[ 0 ] }</td>
-										<td>
-											<div className="aime-row-actions">
+										<td style={ { textAlign: 'center', fontWeight: 600, color: '#334155', whiteSpace: 'nowrap' } }>
+											{ conv.message_count || 0 }
+										</td>
+										<td style={ { maxWidth: '280px', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: '#475569' } } title={ conv.last_message || '' }>
+											{ conv.last_message || '\u2014' }
+										</td>
+										<td style={ { whiteSpace: 'nowrap', color: '#64748b', fontSize: '12.5px' } }>
+											{ conv.created_at?.split( ' ' )[ 0 ] }
+										</td>
+										<td style={ { whiteSpace: 'nowrap' } }>
+											<div className="aime-row-actions" style={ { display: 'inline-flex', alignItems: 'center', gap: '4px', flexWrap: 'nowrap' } }>
 												<Button
 													icon={ seen }
 													label={ __( 'View', 'ai-marketing-expert' ) }
@@ -384,8 +443,7 @@ const Conversations = ( { onNavigate } ) => {
 												{ conv.status !== 'closed' && (
 													<Button
 														icon={ lock }
-														label={ __( 'Close', 'ai-marketing-expert' ) }
-														variant="secondary"
+														label={ __( 'Close conversation', 'ai-marketing-expert' ) }
 														size="small"
 														onClick={ () => handleClose( conv.id ) }
 													/>

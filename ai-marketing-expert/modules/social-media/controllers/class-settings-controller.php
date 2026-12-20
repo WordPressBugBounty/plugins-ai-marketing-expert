@@ -113,6 +113,9 @@ class SettingsController {
 			$saved['oauth_mode'] = 'proxy';
 		}
 
+		// Allow add-ons to sanitize and persist their own social settings keys.
+		$saved = apply_filters( 'aime_social_sanitize_settings', $saved, $input );
+
 		update_option( self::OPTION_KEY, $saved, false );
 		aime_clear_settings_cache( array( self::OPTION_KEY ) );
 

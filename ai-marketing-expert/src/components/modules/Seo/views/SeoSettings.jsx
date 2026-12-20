@@ -8,6 +8,7 @@ import { Button, TextControl, SelectControl, ToggleControl, TabPanel, Spinner } 
 import useApi from '../../../../hooks/useApi';
 import Card from '../../../common/Card';
 import ExtensionSlot from '../../../common/ExtensionSlot';
+import SeoProPromo from '../SeoProPromo';
 import Loader from '../../../common/Loader';
 import Notice from '../../../common/Notice';
 import { toast } from '../../../common/Toast';
@@ -159,8 +160,7 @@ const SeoSettings = () => {
 			<h2>{ __( 'SEO Settings', 'ai-marketing-expert' ) }</h2>
 
 			<Card>
-				{ loading ? <Loader variant="form" /> : (
-					<TabPanel tabs={ TABS }>
+				<TabPanel tabs={ TABS }>
 						{ ( tab ) => {
 							/* General tab */
 							if ( tab.name === 'general' ) {
@@ -219,6 +219,7 @@ const SeoSettings = () => {
 										name="seo.settings.auto-rank"
 										checked={ !! settings.auto_rank_check }
 										onChange={ ( v ) => setField( 'auto_rank_check', v ) }
+										fallback={ <SeoProPromo feature="auto-rank" inline /> }
 									/>
 									{ /*
 									 * SERP Data Provider + SERP API Key — removed from the UI until
@@ -302,8 +303,7 @@ const SeoSettings = () => {
 								</div>
 							);
 						} }
-					</TabPanel>
-				) }
+				</TabPanel>
 			</Card>
 		</div>
 	);

@@ -146,7 +146,7 @@ class ConversationController {
 		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
-			"SELECT c.*, b.name AS bot_name
+			"SELECT c.*, b.name AS bot_name, b.theme_id AS bot_theme_id, b.theme_config AS bot_theme_config
 			 FROM %i c
 			 LEFT JOIN %i b ON b.id = c.bot_id
 			 WHERE c.id = %d",
@@ -159,14 +159,15 @@ class ConversationController {
 			return new \WP_REST_Response( array( 'message' => __( 'Conversation not found.', 'ai-marketing-expert' ) ), 404 );
 		}
 
-		$conversation->metadata = json_decode( $conversation->metadata ?: '{}', true );
+		$conversation->metadata         = json_decode( $conversation->metadata ?: '{}', true );
+		$conversation->bot_theme_config = json_decode( $conversation->bot_theme_config ?: '{}', true );
 
-		// Get all messages except system messages.
+		// Get all messages including system status pills (e.g. agent joined / closed).
 		$conversation->messages = $wpdb->get_results( $wpdb->prepare(
 			"SELECT id, sender_type, sender_id, content, content_type, metadata, is_read, created_at
 			 FROM %i
-			 WHERE conversation_id = %d AND sender_type != 'system'
-			 ORDER BY created_at ASC",
+			 WHERE conversation_id = %d
+			 ORDER BY created_at ASC, id ASC",
 			$msg_table,
 			$id
 		) );
@@ -195,6 +196,7 @@ class ConversationController {
 	public function takeover( \WP_REST_Request $request ): \WP_REST_Response {
 		global $wpdb;
 		$conv_table = $wpdb->prefix . 'aime_chatbot_conversations';
+		$msg_table  = $wpdb->prefix . 'aime_chatbot_messages';
 		$id         = absint( $request->get_param( 'id' ) );
 
 		$conversation = $wpdb->get_row( $wpdb->prepare(
@@ -215,8 +217,8 @@ class ConversationController {
 		$agent_id = get_current_user_id();
 		$agent    = get_userdata( $agent_id );
 
-		$wpdb->update(
-			"{$p}aime_chatbot_conversations",
+		$updated = $wpdb->update(
+			$conv_table,
 			array(
 				'status'     => 'human_takeover',
 				'agent_id'   => $agent_id,
@@ -225,21 +227,32 @@ class ConversationController {
 			array( 'id' => $id )
 		);
 
+		if ( false === $updated ) {
+			return new \WP_REST_Response( array( 'message' => __( 'Failed to update conversation status.', 'ai-marketing-expert' ) ), 500 );
+		}
+
+		$settings          = get_option( 'aime_chatbot_settings', array() );
+		$takeover_template = trim( (string) ( $settings['human_takeover_message'] ?? '' ) );
+		if ( '' === $takeover_template ) {
+			$takeover_template = __( 'Human Agent has joined the conversation.', 'ai-marketing-expert' );
+		}
+		$agent_name       = $agent ? $agent->display_name : __( 'Human Agent', 'ai-marketing-expert' );
+		$takeover_message = str_replace( '{agent_name}', $agent_name, $takeover_template );
+
 		// Insert system message.
-		$wpdb->insert( "{$p}aime_chatbot_messages", array(
+		$wpdb->insert( $msg_table, array(
 			'conversation_id' => $id,
 			'sender_type'     => 'system',
 			'sender_id'       => (string) $agent_id,
-			'content'         => sprintf(
-				/* translators: %s: agent display name */
-				__( '%s has joined the conversation.', 'ai-marketing-expert' ),
-				$agent ? $agent->display_name : __( 'An agent', 'ai-marketing-expert' )
-			),
+			'content'         => $takeover_message,
 			'content_type'    => 'text',
 			'created_at'      => $now,
 		) );
 
-		return new \WP_REST_Response( array( 'message' => __( 'Takeover successful.', 'ai-marketing-expert' ) ) );
+		return new \WP_REST_Response( array(
+			'status'  => 'human_takeover',
+			'message' => __( 'Takeover successful.', 'ai-marketing-expert' ),
+		) );
 	}
 
 	/* ── CLOSE conversation ──────────────────────────── */
@@ -392,11 +405,15 @@ class ConversationController {
 			$id
 		) );
 
-		// Build CSV string.
+		// Build CSV string (with formula-injection neutralization).
 		$lines   = array();
 		$lines[] = 'Timestamp,Sender,Message';
 		foreach ( $messages as $m ) {
-			$escaped = '"' . str_replace( '"', '""', $m->content ) . '"';
+			$raw = (string) $m->content;
+			if ( '' !== $raw && in_array( $raw[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+				$raw = "'" . $raw;
+			}
+			$escaped = '"' . str_replace( '"', '""', $raw ) . '"';
 			$lines[] = sprintf( '%s,%s,%s', $m->created_at, $m->sender_type, $escaped );
 		}
 
@@ -515,7 +532,11 @@ class ConversationController {
 		}
 
 		$esc = static function ( $value ): string {
-			return '"' . str_replace( '"', '""', (string) $value ) . '"';
+			$str = (string) $value;
+			if ( '' !== $str && in_array( $str[0], array( '=', '+', '-', '@', "\t", "\r" ), true ) ) {
+				$str = "'" . $str;
+			}
+			return '"' . str_replace( '"', '""', $str ) . '"';
 		};
 
 		$lines   = array();

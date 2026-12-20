@@ -14,6 +14,7 @@ import {
 	edit,
 	seen,
 	starFilled,
+	store,
 } from '@wordpress/icons';
 import AppLayout from '../../Layout/AppLayout';
 import InternalSidebar from '../../Layout/InternalSidebar';
@@ -47,9 +48,12 @@ const ContentGeneratorPage = () => {
 		{ key: 'analytics', label: __( 'Analytics', 'ai-marketing-expert' ), icon: chartBar },
 		{ key: 'articles', label: __( 'Articles', 'ai-marketing-expert' ), icon: postContent },
 		{ key: 'new-article', label: __( 'New Article', 'ai-marketing-expert' ), icon: edit },
-		{ key: 'brand-voices', label: __( 'Brand Voices', 'ai-marketing-expert' ), icon: starFilled },
-		{ key: 'bulk-queue', label: __( 'Bulk Queue', 'ai-marketing-expert' ), icon: postContent },
-		{ key: 'presets', label: __( 'Presets', 'ai-marketing-expert' ), icon: page },
+		{ key: 'brand-voices', label: __( 'Brand Voices', 'ai-marketing-expert' ), icon: starFilled, proSlot: 'content.page.brand-voices' },
+		{ key: 'bulk-queue', label: __( 'Bulk Queue', 'ai-marketing-expert' ), icon: postContent, proSlot: 'content.page.bulk-queue' },
+		...( window.aimeData?.hasWooCommerce
+			? [ { key: 'woo-writer', label: __( 'Woo Products', 'ai-marketing-expert' ), icon: store, proSlot: 'content.page.woo-writer' } ]
+			: [] ),
+		{ key: 'presets', label: __( 'Presets', 'ai-marketing-expert' ), icon: page, proSlot: 'content.page.presets' },
 		{ key: 'settings', label: __( 'Settings', 'ai-marketing-expert' ), icon: cog },
 	];
 
@@ -69,6 +73,8 @@ const ContentGeneratorPage = () => {
 				return <ArticlePreview id={ viewParams.id } onBack={ () => navigate( 'articles' ) } onNavigate={ navigate } />;
 			case 'bulk-queue':
 				return <ExtensionSlot name="content.page.bulk-queue" onNavigate={ navigate } fallback={ <ContentProPromo feature="bulk-queue" /> } />;
+			case 'woo-writer':
+				return <ExtensionSlot name="content.page.woo-writer" fallback={ <ContentProPromo feature="woo-writer" /> } />;
 			case 'presets':
 				return <ExtensionSlot name="content.page.presets" fallback={ <ContentProPromo feature="presets" /> } />;
 			case 'settings':

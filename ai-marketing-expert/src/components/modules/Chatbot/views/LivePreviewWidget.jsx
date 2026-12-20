@@ -89,6 +89,7 @@ const LivePreviewWidget = ( { bot, botId, isNew } ) => {
 			} );
 
 			const replyText =
+				msgRes?.ai_response?.content ||
 				msgRes?.ai_message?.content ||
 				msgRes?.reply ||
 				msgRes?.message ||

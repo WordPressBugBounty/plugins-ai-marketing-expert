@@ -8,7 +8,7 @@
 
 import { __ } from '@wordpress/i18n';
 import AppLayout from '../Layout/AppLayout';
-import Card from '../common/Card';
+import ProPromoCard from '../common/ProPromoCard';
 
 const FEATURES = [
 	{
@@ -21,7 +21,7 @@ const FEATURES = [
 	{
 		title: __( 'AI Text-to-Workflow Generator', 'ai-marketing-expert' ),
 		description: __(
-			'Describe the automation you want in plain English or Bengali — AI automatically builds the entire workflow graph and pre-fills prompts.',
+			'Describe the automation you want in plain language — AI builds the entire workflow graph and pre-fills prompts automatically.',
 			'ai-marketing-expert'
 		),
 	},
@@ -57,86 +57,18 @@ const FEATURES = [
 
 const WorkflowAutomationPromo = () => {
 	return (
-		<AppLayout>
-			<div style={ { maxWidth: '980px', margin: '0 auto', padding: '16px 0 40px' } }>
-				<Card>
-					<div style={ { padding: '28px 24px', textAlign: 'center' } }>
-						<span
-							style={ {
-								display: 'inline-block',
-								padding: '4px 12px',
-								borderRadius: '999px',
-								background: '#fef3c7',
-								color: '#92400e',
-								fontWeight: 600,
-								fontSize: '12px',
-								marginBottom: '12px',
-							} }
-						>
-							{ __( 'AI Marketing Expert Pro Add-on', 'ai-marketing-expert' ) }
-						</span>
-						<h1 style={ { margin: '0 0 12px', fontSize: '26px', lineHeight: 1.3 } }>
-							{ __( 'Automate Your Entire WordPress Marketing Stack', 'ai-marketing-expert' ) }
-						</h1>
-						<p
-							style={ {
-								margin: '0 auto 24px',
-								maxWidth: '660px',
-								fontSize: '15px',
-								lineHeight: 1.6,
-								color: '#4b5563',
-							} }
-						>
-							{ __(
-								'Workflow Automation is available as part of the separate AI Marketing Expert Pro add-on plugin. Connect triggers, AI steps, delays, conditions, and cross-module actions into hands-free growth engines — right inside WordPress.',
-								'ai-marketing-expert'
-							) }
-						</p>
-						<div style={ { display: 'flex', gap: '12px', justifyContent: 'center', flexWrap: 'wrap' } }>
-							<a
-								href="https://wpthemespace.com/ai-marketing-expert/"
-								target="_blank"
-								rel="noopener noreferrer"
-								className="button button-primary button-hero"
-								style={ { textDecoration: 'none' } }
-							>
-								{ __( 'Get AI Marketing Expert Pro', 'ai-marketing-expert' ) }
-							</a>
-							<a
-								href="https://wpthemespace.com/ai-marketing-expert-docs"
-								target="_blank"
-								rel="noopener noreferrer"
-								className="button button-secondary button-hero"
-								style={ { textDecoration: 'none' } }
-							>
-								{ __( 'Explore Documentation', 'ai-marketing-expert' ) }
-							</a>
-						</div>
-					</div>
-				</Card>
-
-				<div
-					style={ {
-						display: 'grid',
-						gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-						gap: '16px',
-						marginTop: '20px',
-					} }
-				>
-					{ FEATURES.map( ( item, idx ) => (
-						<Card key={ idx }>
-							<div style={ { padding: '18px' } }>
-								<h3 style={ { margin: '0 0 8px', fontSize: '15px', fontWeight: 600 } }>
-									{ item.title }
-								</h3>
-								<p style={ { margin: 0, fontSize: '13.5px', lineHeight: 1.55, color: '#4b5563' } }>
-									{ item.description }
-								</p>
-							</div>
-						</Card>
-					) ) }
-				</div>
-			</div>
+		<AppLayout module="workflow-automation" subHeading={ __( 'Workflow Automation', 'ai-marketing-expert' ) }>
+			<ProPromoCard
+				title={ __( 'Automate Your Entire WordPress Marketing Stack', 'ai-marketing-expert' ) }
+				description={ __(
+					'Workflow Automation is available in the separate AI Marketing Expert Pro add-on plugin. Connect triggers, AI steps, delays, conditions, and cross-module actions into hands-free growth engines — right inside WordPress.',
+					'ai-marketing-expert'
+				) }
+				highlights={ FEATURES }
+				medium="workflow_promo"
+				campaign="workflow_automation"
+				accent="#1B5E20"
+			/>
 		</AppLayout>
 	);
 };

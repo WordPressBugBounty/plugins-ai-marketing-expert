@@ -175,10 +175,16 @@ class AnalyticsController {
 			) );
 		} else {
 			$rows = $wpdb->get_results( $wpdb->prepare(
-				"SELECT date, total_conversations, total_messages, leads_captured,
-						human_takeovers, unique_visitors, avg_satisfaction
+				"SELECT date,
+						SUM(total_conversations) AS total_conversations,
+						SUM(total_messages) AS total_messages,
+						SUM(leads_captured) AS leads_captured,
+						SUM(human_takeovers) AS human_takeovers,
+						SUM(unique_visitors) AS unique_visitors,
+						AVG(avg_satisfaction) AS avg_satisfaction
 				 FROM %i
 				 WHERE date >= %s
+				 GROUP BY date
 				 ORDER BY date ASC",
 				$analytics_table,
 				$since
