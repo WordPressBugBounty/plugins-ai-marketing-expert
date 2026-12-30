@@ -830,7 +830,8 @@ class RestApi {
 		// Universal Stock Photo configuration (Pexels / Pixabay).
 		$settings['stock_provider']  = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::get_provider();
 		$settings['has_pexels_key']  = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pexels' );
-		$settings['has_pixabay_key'] = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pixabay' );
+		$settings['has_pixabay_key']      = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pixabay' );
+		$settings['usage_tracking_optin'] = class_exists( __NAMESPACE__ . '\Insights\UsageOptIn' ) ? Insights\UsageOptIn::is_allowed() : false;
 		unset( $settings['pexels_api_key'], $settings['pixabay_api_key'] );
 
 		return new \WP_REST_Response( array( 'settings' => $settings ) );
@@ -873,6 +874,11 @@ class RestApi {
 			if ( isset( $params[ $key ] ) ) {
 				$settings[ $key ] = $this->sanitize_setting( $key, $params[ $key ] );
 			}
+		}
+
+		// Explicit opt-in / opt-out toggle for non-sensitive diagnostic insights.
+		if ( isset( $params['usage_tracking_optin'] ) && class_exists( __NAMESPACE__ . '\Insights\UsageOptIn' ) ) {
+			Insights\UsageOptIn::set_consent( (bool) $params['usage_tracking_optin'] );
 		}
 
 		// Stock Photo Provider & API Keys (synced across global and content-generator settings).
@@ -949,7 +955,8 @@ class RestApi {
 		$response_settings = $settings;
 		$response_settings['stock_provider']  = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::get_provider();
 		$response_settings['has_pexels_key']  = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pexels' );
-		$response_settings['has_pixabay_key'] = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pixabay' );
+		$response_settings['has_pixabay_key']      = \WPSpace\AiMarketingExpert\Modules\ContentGenerator\Services\StockImageService::is_configured( 'pixabay' );
+		$response_settings['usage_tracking_optin'] = class_exists( __NAMESPACE__ . '\Insights\UsageOptIn' ) ? Insights\UsageOptIn::is_allowed() : false;
 		unset( $response_settings['smtp_password'], $response_settings['webhook_api_key'], $response_settings['pexels_api_key'], $response_settings['pixabay_api_key'] );
 
 		return new \WP_REST_Response(

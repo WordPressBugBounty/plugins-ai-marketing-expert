@@ -77,6 +77,9 @@ class Activator {
 		$existing = get_option( 'aime_settings', array() );
 		$merged   = array_merge( $defaults, $existing );
 		update_option( 'aime_settings', $merged );
+
+		// Record first install timestamp once for time-based review prompt eligibility.
+		add_option( 'aime_installed_at', time(), '', false );
 	}
 
 	/**

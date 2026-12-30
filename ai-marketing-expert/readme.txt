@@ -4,7 +4,7 @@ Tags: ai automation, ai chatbot, email marketing, social media, seo analyzer
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 8.0
-Stable tag: 1.3.1
+Stable tag: 1.3.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,133 +12,117 @@ All-in-one WordPress AI marketing automation: 24/7 AI chatbot, unlimited email C
 
 == Description ==
 
-**Stop paying $200+/month for disconnected marketing subscriptions.** **AI Marketing Expert** brings **AI Marketing Automation**, a **24/7 AI Support Chatbot**, **Unlimited Email Marketing**, a **Social Media Scheduler**, an **AI Content Generator**, and an **SEO Analyzer** together inside one fast, native WordPress plugin—powered by your own API keys with **zero artificial limits**.
+**Stop paying $200+/month for disconnected marketing tools.** **AI Marketing Expert** combines **AI Marketing Automation**, a **24/7 AI Support Chatbot**, **Unlimited Email Marketing**, a **Social Media Scheduler**, an **AI Content Generator**, and an **SEO Analyzer** in one native WordPress plugin, powered by your own API keys with **zero artificial limits**.
 
-Whether you run a WooCommerce store, content blog, SaaS business, or agency managing client websites, AI Marketing Expert replaces bloated SaaS stacks (Intercom, Mailchimp, Buffer, Jasper, and basic SEO tools) with a unified, privacy-first marketing command center that runs directly on your WordPress server.
+Built for WooCommerce stores, blogs, SaaS sites, and agencies, it replaces bloated SaaS stacks (Intercom, Mailchimp, Buffer, Jasper, and basic SEO tools) with a privacy-first marketing hub inside WordPress.
 
-Connect your own API keys from **Google Gemini (Google AI Studio)**, **OpenAI**, **Anthropic Claude**, **OpenRouter (200+ models)**, or any **custom OpenAI/Anthropic-compatible endpoint**—and run your entire marketing stack with automatic fallback and smart cooldown protection, always compatible with the latest AI models.
+Connect keys from **Google Gemini (Google AI Studio)**, **OpenAI**, **Anthropic Claude**, **OpenRouter (200+ models)**, or any **custom OpenAI/Anthropic-compatible endpoint**, with automatic fallback, smart cooldown, and latest-model support.
 
-🔗 **[Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** | ⭐ **[Get Pro Add-on](https://wpthemespace.com/product/ai-marketing-expert/)** | 📚 **[Documentation](https://wpthemespace.com/ai-marketing-expert-docs)**
+**[Plugin Website](https://wpthemespace.com/ai-marketing-expert/)** · **[Get Pro Add-on](https://wpthemespace.com/product/ai-marketing-expert/)** · **[Documentation](https://wpthemespace.com/ai-marketing-expert-docs)**
 
-### 🎬 Watch The Quick Setup Video
+### Watch The Quick Setup Video
 [youtube https://www.youtube.com/watch?v=MeDarSHwSR8]
 
-= ✅ Why Choose AI Marketing Expert? =
+= Why Choose AI Marketing Expert? =
 
-* **All-in-One WordPress Automation** — Six complete, production-ready modules (AI Chatbot, Email Marketing, Social Media Scheduler, AI Content Generator, SEO Analyzer, and Cookieless Site Analytics) sharing one Executive Dashboard, one AI Engine, and one Subscriber CRM.
-* **Built-In Free Automation** — Automate 24/7 visitor support and lead capture, scheduled email broadcasts with multi-SMTP auto-rotation, WP-Cron social media publishing, automatic SEO audits on post save, and smart AI provider failover.
-* **100% Free Core With Zero Artificial Caps** — Unlimited subscribers, email campaigns, AI articles, SEO audits, social accounts, and chatbot conversations using your own API keys.
-* **Bring Your Own AI (BYOK)** — Works with Google Gemini (free tier available), OpenAI, Anthropic Claude, OpenRouter, and custom endpoints without waiting for plugin updates when new models launch.
-* **Privacy-First & Self-Hosted** — Subscriber lists, leads, chat logs, and analytics stay in your WordPress database. API keys and SMTP credentials are encrypted at rest, and GDPR chatbot opt-in consent is enabled by default.
-* **Modular & Lightweight** — Enable only the modules you need. Heavy AI calls and queues run in wp-admin or background WP-Cron; only the optional, theme-isolated chatbot widget loads asynchronously on the frontend.
+* **All-in-One Automation:** Six complete modules (AI Chatbot, Email Marketing, Social Media Scheduler, AI Content Generator, SEO Analyzer, Cookieless Site Analytics) sharing one Dashboard, AI Engine, and Subscriber CRM.
+* **Built-In Free Automation:** 24/7 visitor support and lead capture, scheduled email broadcasts with multi-SMTP rotation, WP-Cron social publishing, auto SEO audits on save, and smart AI failover.
+* **100% Free Core, Zero Caps:** Unlimited subscribers, campaigns, articles, SEO audits, social accounts, and chats using your own API keys.
+* **Bring Your Own AI (BYOK):** Works with Google Gemini (free tier), OpenAI, Anthropic Claude, OpenRouter, and custom endpoints; no plugin update needed for new models.
+* **Privacy-First & Self-Hosted:** Subscribers, leads, chat logs, and analytics stay in your database. API keys and SMTP credentials are encrypted at rest; GDPR chatbot consent is enabled by default.
+* **Modular & Lightweight:** Enable only needed modules. AI calls and queues run in wp-admin or WP-Cron; only the optional theme-isolated chatbot loads asynchronously on the frontend.
 
-= 📊 Executive Command Center Dashboard =
+= Executive Command Center Dashboard =
 
-Manage your entire WordPress marketing operation from one distraction-free command center:
+* **KPI Strip with Micro-Sparklines:** Track Subscribers, Published Articles, Avg SEO Score, and Chatbot Leads/Chats with period trends and 14-day inline SVG sparklines.
+* **Marketing Activity Timeline (7d / 30d / 90d):** Multi-series chart with module filter pills (Chatbot, Email, Content, SEO, Social), compact `K/M` axis scaling, and **Balanced (`sqrt`) / Linear** toggle.
+* **Needs Attention Panel:** Alerts for failed emails, SEO pages under 60, and recent chatbot leads with 1-click fix links.
+* **30-Day AI Usage Table:** 4-column summary (**Tokens, Calls, Success, Est. Cost**) with per-model cost tracking.
 
-* **Executive KPI Strip with Micro-Sparklines** — Track Subscribers, Published Articles, Average SEO Score, and Chatbot Leads/Chats with period-over-period growth trends and 14-day inline SVG sparklines.
-* **Marketing Activity Timeline (7d / 30d / 90d)** — Interactive multi-series trend chart with per-module filter pills (Chatbot, Email, Content, SEO, Social), compact `K/M` Y-axis scaling, and a **Balanced (`sqrt`) / Linear** scale toggle.
-* **Needs Attention Action Panel** — Surfaces actionable alerts (failed email deliveries, low-SEO pages below 60, recent chatbot leads) with 1-click deep links to fix them immediately.
-* **30-Day AI Usage Table** — Clean 4-column summary table (**Tokens | Calls | Success | Est. Cost**) with per-model attribution and live cost tracking.
+= AI Chatbot: Theme-Proof, Interactive & Lead-Ready =
 
-= 💬 AI Chatbot — Theme-Proof, Interactive & Lead-Ready =
+* **2-Column Bot Editor & Live Test Chat:** Configure your bot beside a sticky live preview widget to test real conversations before launch.
+* **WordPress & WooCommerce Knowledge Base:** Index posts, pages, documents, URLs, WooCommerce products, and custom Q&A pairs for grounded answers.
+* **1-Click `+ Add to Knowledge Base`:** Save helpful replies or visitor questions from chat logs directly into Q&A entries.
+* **Quick-Reply Starter Chips:** Up to 4 clickable starter buttons inside the chat window.
+* **Automatic Quick Action Pill Bar (`↗`):** Referenced pages stay clean inline and render as clickable action pills below the reply, with zero extra AI tokens.
+* **Theme Isolation & Color Sync:** Scoped `#aime-chatbot-widget` CSS blocks light/dark theme overrides. Primary Color syncs across header, launcher, messages, links, and chips (**Default**, **Modern Dark**, **Minimal Clean** themes).
+* **Lead Capture, Analytics & GDPR:** Built-in lead forms sync to Email CRM. Includes ArcGauge visuals, Recharts analytics, visitor ratings, `[aime_discussions]` shortcode, and default GDPR opt-in consent.
 
-Deploy a fast, intelligent 24/7 AI assistant on your WordPress site that answers visitor questions from your real content and turns conversations into email subscribers automatically.
-
-* **2-Column Bot Editor with Live Interactive Test Chat** — Configure your bot on the left and test real live AI conversations immediately in the sticky preview widget on the right before going live.
-* **WordPress & WooCommerce Knowledge Base** — Index your posts, pages, documents, URLs, WooCommerce products, and custom Q&A pairs so answers stay grounded in your site's real facts.
-* **1-Click `+ Add to Knowledge Base` From Live Chats** — Turn any helpful answer or visitor question from real conversation logs into a permanent Q&A knowledge base entry in one click.
-* **Quick-Reply Starter Chips** — Configure up to 4 clickable conversation starter buttons inside the chat window so visitors can start with a single tap.
-* **Automatic Quick Action Pill Bar (`↗`)** — Whenever your bot references pages, forms, or resources, links stay clean inside paragraphs while automatically rendering as a clickable Quick Action Pill Bar below the reply—zero extra AI tokens required.
-* **Bulletproof Theme Isolation & Color Sync** — Hardened `#aime-chatbot-widget` CSS isolation prevents active WordPress themes (light or dark mode) from breaking widget buttons, inputs, or contrast. Your Primary Color syncs across header, launcher bubble, messages, links, and chips, with **Default**, **Modern Dark**, and **Minimal Clean** themes.
-* **Lead Capture, Analytics & GDPR Compliance** — Built-in chat lead forms automatically sync new leads into your Email Marketing CRM. Monitor performance with ArcGauge completion visuals, Recharts analytics, visitor ratings, `[aime_discussions]` shortcode support, and default GDPR opt-in consent.
-
-= 📧 Email Marketing & Unlimited Subscriber CRM =
-
-Run automated email marketing campaigns directly from WordPress without paying monthly per-subscriber fees.
+= Email Marketing & Unlimited Subscriber CRM =
 
 **Subscriber Management**
 * Unlimited subscribers with custom fields, tags, and list segmentation.
-* Import contacts via CSV upload, WordPress registered users, or WooCommerce customers.
-* Built-in email format and fake/test domain validation on import and signup.
-* Individual subscriber profiles with activity timeline, internal notes, and public REST API subscription endpoint.
+* Import via CSV, WordPress users, or WooCommerce customers.
+* Email format and fake/test domain validation on import and signup.
+* Subscriber profiles with activity timeline, internal notes, and public REST API subscribe endpoint.
 
-**Campaigns & AI Email Copywriting**
-* Create, schedule, and send unlimited broadcast campaigns targeted by All Contacts, Lists, or Tags.
-* Track open rates, click rates, per-link clicks, unsubscribes, and live send progress.
-* Reusable HTML email templates with merge tags, live preview, AI subject line generator, preview text suggestions, browser web-view link (`?aime_track=web_view`), and RFC-compliant `List-Unsubscribe` headers.
+**Campaigns & AI Copywriting**
+* Unlimited broadcast campaigns targeted by All Contacts, Lists, or Tags.
+* Track opens, clicks, per-link clicks, unsubscribes, and live send progress.
+* Reusable HTML templates with merge tags, live preview, AI subject/preview suggestions, browser web-view (`?aime_track=web_view`), and `List-Unsubscribe` headers.
 
 **Multi-Connection SMTP Pool & Auto-Rotation**
 * Connect multiple SMTP accounts (Gmail, Microsoft 365 / Outlook, Amazon SES, SendGrid, Mailgun, Brevo, Postmark, Resend, SparkPost, SendLayer, or Custom SMTP).
-* Configure per-connection daily sending caps with automatic rotation, failover, and built-in test email sender.
+* Per-connection daily caps with auto-rotation, failover, and test email sender.
 
-= 📱 Social Media Scheduler With Live Platform Previews =
+= Social Media Scheduler With Live Previews =
 
-Plan, preview, and publish AI-crafted social posts across major networks without leaving WordPress.
+* **Multi-Network Publishing:** Facebook Pages, Instagram Business, LinkedIn (personal & company pages), and X/Twitter via OAuth or manual tokens.
+* **Live Platform Mockup Preview:** Side-by-side **Facebook**, **Instagram**, and **LinkedIn** composer previews.
+* **AI Captions & Hashtags:** Short, standard, or storytelling captions, targeted hashtags, and free Pexels/Pixabay stock photos.
+* **Reliable Scheduling:** Timezone-safe 5-minute WP-Cron queue with automatic retry safeguards.
 
-* **Multi-Network Publishing** — Connect Facebook Pages, Instagram Business accounts, LinkedIn (personal profiles & company pages), and X/Twitter via OAuth or manual tokens.
-* **Live Platform Mockup Preview** — Preview exactly how your post, image, and caption will look on **Facebook**, **Instagram**, and **LinkedIn** side-by-side while composing.
-* **AI Captions & Hashtags** — Generate short, standard, or storytelling captions tailored to each platform's tone, plus targeted hashtags and free Pexels/Pixabay stock photos.
-* **Reliable Automated Scheduling** — Timezone-safe scheduling powered by 5-minute WP-Cron processing with automatic retry safeguards.
+= AI Content Generator & Existing Post Refresher =
 
-= 📝 AI Content Generator & Existing Post Refresher =
+* **Full SEO, GEO & AEO Articles:** Generates title, outline, intro, H2/H3 sections, Table of Contents, Quick Answer Box (GEO), FAQ (AEO), meta title/description, and conclusion.
+* **Inline AI Selection Rewrite:** Highlight any text to **Improve**, **Shorten**, **Expand**, **Simplify**, **Make Professional**, or **Fix Grammar**.
+* **Import & Refresh WP Posts:** Pull published or draft posts with 1 click, run baseline SEO/readability scoring, optimize with AI, and update live.
+* **SEO Improvement Alerts (`Fix Now →`):** Flags articles scoring below 70 for quick editing.
+* **Stock Photos & Rule-Based Scoring:** Free Pexels/Pixabay search with SSRF-protected sideloading, plus instant rule-based SEO and readability scoring at zero AI cost.
 
-Publish authoritative, search-ready articles in minutes—or refresh older WordPress posts to recover lost rankings.
+= SEO Analyzer & 1-Click Write Bridge =
 
-* **Full SEO, GEO & AEO Article Generation** — Generate complete articles with title, outline, introduction, structured H2/H3 sections, Table of Contents, Quick Answer Box (GEO), FAQ section (AEO), meta title, meta description, and conclusion.
-* **Inline AI Selection Rewrite Toolbar** — Highlight any sentence or paragraph inside the article editor to instantly **Improve**, **Shorten**, **Expand**, **Simplify**, **Make Professional**, or **Fix Grammar** without regenerating the whole post.
-* **Import & Refresh Existing WordPress Posts** — Pull any published or draft WordPress post directly into the Content Generator with 1 click, calculate its baseline SEO & readability score, optimize it with AI, and update the live post seamlessly.
-* **Needs SEO Improvement Alerts (`Fix Now →`)** — Automatically flags articles scoring below 70 in SEO so you can jump straight into the editor and fix them.
-* **Free Stock Photo Search & Rule-Based Scoring** — Search royalty-free Pexels and Pixabay photos with SSRF-protected sideloading, plus instant rule-based SEO and readability scoring with zero extra AI cost.
+* **AI Keyword Research:** High-intent keyword ideas, search intent insights, and niche content angles.
+* **Persistent Keyword Vault:** Save, filter, and organize unlimited target keywords.
+* **1-Click `Write →` Bridge:** Launch Content Generator pre-filled with any saved keyword and topic.
+* **On-Page SEO Audits & Health:** Structured post/page audits (including auto-audit on save) with prioritized fixes and site-wide tracking.
 
-= 🔍 SEO Analyzer & 1-Click Write Bridge =
+= Site Analytics: Cookieless, Privacy-First & Instant =
 
-Research keywords, audit your WordPress pages, and turn keyword opportunities straight into published content.
+* **0ms Instant Analytics Dashboard Widget:** Server-preloaded widget showing Today, 3D, 7D, and 30D visitors, pageviews, avg time on page, SVG trend graph, Top Pages, Countries, and Traffic Sources on `wp-admin`.
+* **Self-Hosted & GDPR-Friendly:** Zero cookies, zero raw IP storage, and lightweight async beacon tracking.
+* **Dedicated Analytics Module:** Full-page trends, top URLs, referrers, countries, and privacy/exclusion settings.
 
-* **AI Keyword Research** — Discover high-intent keyword ideas, search intent insights, and content angles tailored to your niche.
-* **Persistent Keyword Vault** — Save, filter, and organize unlimited target keywords directly inside WordPress.
-* **1-Click `Write →` SEO-to-Content Bridge** — Click **Write →** on any keyword in your Keyword Vault to launch the AI Content Generator pre-filled with that exact topic and target keyword.
-* **On-Page SEO Audits & Health Analytics** — Run structured audits on WordPress posts and pages (including auto-audit on save) with prioritized fixes and site-wide health tracking.
+= Multi-Provider AI Engine & Smart Cooldown =
 
-= 📈 Site Analytics — Cookieless, Privacy-First & Instant =
+* **Google AI Studio (Gemini):** Latest Gemini Pro, Flash, Flash-Lite, and Gemma models (free tier available).
+* **OpenAI:** Latest GPT, reasoning, and image generation models.
+* **Anthropic Claude:** Latest Claude models for writing, reasoning, and support chats.
+* **OpenRouter:** 200+ models (Llama, DeepSeek, Mistral, Qwen, more) via one key.
+* **Custom Providers:** Any OpenAI-compatible or Anthropic-compatible endpoint.
+* **Smart Cooldown & Diagnostics:** Rate limits pause a provider for `60 seconds` (`300 seconds` on repeat failures), show `Last error:`, auto-failover to fallback, and include **Clear Cooldown**.
 
-Track real-time traffic performance directly inside WordPress without Google Analytics scripts, cookie banners, or third-party tracking:
+= Optional Pro Add-on: AI Marketing Expert Pro =
 
-* **0ms Instant Analytics WordPress Dashboard Widget** — Server-preloaded WordPress Dashboard widget showing Today, 3D, 7D, and 30D visitors, pageviews, average time on page, interactive SVG hourly/daily trend graph, Top Pages, Countries, and Traffic Sources right on your main `wp-admin` home screen.
-* **100% Self-Hosted & GDPR-Friendly** — Zero cookies, zero raw IP storage, and ultra-lightweight async beacon tracking that never slows down your frontend.
-* **Dedicated Analytics Module** — Dive into full-page trend charts, top-performing URLs, referrer shares, country distribution, and privacy/exclusion settings.
+Everything above is **100% free**. For visual workflow automation and e-commerce tools, the separate **AI Marketing Expert Pro** add-on ([wpthemespace.com](https://wpthemespace.com/ai-marketing-expert/)) extends each module via Extension Slots:
 
-= 🤖 Multi-Provider AI Engine & Smart Cooldown =
+* **Visual Workflow Automation & Cart Recovery:** Canvas builder, Text-to-Workflow AI, **Outgoing HTTP Webhooks** (Zapier, Make, n8n, Slack, CRMs), Wait/Delay steps, WooCommerce Abandoned Cart Recovery deep links, and Event/Schedule triggers.
+* **Chatbot & Google A2UI WooCommerce Pro:** **Google A2UI Shopping Agent** (interactive product cards, 1-click AJAX Add-to-Cart, Buy Now, live Order Status Lookup), **Proactive Greeting Nudge**, Human Agent Takeover, and CSV transcript export.
+* **Email Marketing Pro:** **B2B Lead Finder & Autopilot**, Visual Drip Funnels, A/B Testing, Smart Segments, Bulk CSV Export, Pure PHP IMAP Bounce Detection, ESP Suppression Sync (Brevo, SendGrid, Mailgun), and Branded Tracking Domains (CNAME).
+* **Social Media Pro:** **Evergreen Auto-Reshare Queue**, Drag-and-Drop Calendar, Blog/Product-to-Social Repurposer, Auto-Share on Publish, and AI Social Image Generator.
+* **Content Generator Pro:** **WooCommerce Bulk Product AI Writer** (Yoast/Rank Math/AIOSEO sync), **Bulk Article Queue**, Brand Voices, Presets, Deep Humanize, Auto Internal Linking, and Version History.
+* **Site Analytics Pro:** Live Visitors Pulse (30m), Yesterday comparison, City breakdown, and **AI Traffic Insights**.
+* **Agency White-Label:** Custom branding, menu label, logo, and chatbot attribution removal.
+* **SEO Analyzer Pro:** Daily Rank Tracker, Topical Authority Map, AI Content Calendar, Link Building Pipeline, Batch Audits, and Entity SEO.
 
-Configure all your AI connections once and share them across every marketing module:
+= Security, Privacy & WordPress.org Standards =
 
-* **Google AI Studio (Gemini)** — Always compatible with the latest Gemini Pro, Flash, Flash-Lite, and Gemma models (free tier available).
-* **OpenAI** — Full support for OpenAI's latest GPT, reasoning, and image generation models.
-* **Anthropic Claude** — Connect the latest Claude models for nuanced writing, reasoning, and support chats.
-* **OpenRouter** — Access 200+ open and frontier models (Llama, DeepSeek, Mistral, Qwen, and more) with a single API key.
-* **Custom Providers** — Connect any OpenAI-compatible or Anthropic-compatible self-hosted or third-party endpoint.
-* **Smart Cooldown & Diagnostics** — Transient rate limits pause a provider for `60 seconds` on the first error (escalating to `300 seconds` on consecutive failures), display the exact `Last error:` message, auto-failover to your fallback connection, and include a 1-click **Clear Cooldown** button.
-
-= ⭐ Optional Pro Add-on: AI Marketing Expert Pro =
-
-Everything listed above is **100% free and fully functional** in this plugin. For stores, agencies, and teams that want visual workflow automation and e-commerce conversion tools, the separate **AI Marketing Expert Pro** add-on (available at [wpthemespace.com](https://wpthemespace.com/ai-marketing-expert/)) extends each module via native Extension Slots:
-
-* **Visual Workflow Automation & WooCommerce Cart Recovery** — Canvas-based Visual Workflow Builder, Text-to-Workflow AI Generator, **Outgoing HTTP Webhooks** (Zapier, Make, n8n, Slack, CRMs), Wait/Delay steps, WooCommerce Abandoned Cart Recovery with 1-click deep links, and Event/Schedule triggers.
-* **AI Chatbot & Google A2UI WooCommerce Pro** — Native **Google A2UI WooCommerce Shopping Agent** (interactive product list cards, 1-click AJAX Add-to-Cart, Buy Now, and live Order Status Lookup inside chat), **Proactive Greeting Nudge**, Live Human Agent Takeover, and CSV transcript export.
-* **Email Marketing Pro** — **B2B Lead Finder & Autopilot Pipeline**, Visual Email Automations & Drip Funnels, Campaign A/B Testing, Smart Engagement Segments, Bulk CSV Export, Pure PHP IMAP Bounce Detection, Cloud ESP Suppression Sync (Brevo, SendGrid, Mailgun), and Branded Tracking Domains (CNAME).
-* **Social Media Pro** — **Evergreen Auto-Reshare Queue**, Visual Drag-and-Drop Calendar, 1-Click Blog/Product-to-Social Repurposer, Auto-Share on Publish, and AI Social Image Generator.
-* **AI Content Generator Pro** — **WooCommerce Bulk Product AI Writer** (filter missing descriptions/SEO, preview & edit, sync to Yoast/Rank Math/AIOSEO), **Bulk Article Generator Queue**, Custom Brand Voices, Reusable Presets, Deep Humanize, Contextual Auto Internal Linking, and Version History.
-* **Site Analytics Pro** — Live Visitors Pulse (last 30m), Yesterday comparison, City-level visitor breakdown, and 1-Click **AI Traffic Insights**.
-* **Agency White-Label** — Customize plugin branding, menu label, logo, and remove chatbot "Powered by" attribution for client sites.
-* **SEO Analyzer Pro** — Daily Keyword Rank Tracker, Topical Authority Map, AI Content Calendar, Link Building Pipeline, Site-Wide Batch Audits, and Entity SEO.
-
-= 🔒 Security, Privacy & WordPress.org Standards =
-
-* **Encrypted Credentials** for all stored AI API keys and SMTP passwords (also supports PHP constants and environment variables).
-* **Parameterized SQL (`$wpdb->prepare`)** with `%i` table identifiers across all database queries.
-* **Pre-Authentication IP Rate Limiting** on inbound webhooks and external cron endpoints to prevent brute-force attacks.
-* **SSRF Protection** on remote URL fetches and stock media sideloading, plus **HMAC-signed** tracking and recovery links.
-* **Full WordPress Coding Standards, Abilities API (MCP) & Plugin Check (PCP)** compliance—native WordPress 6.9+ / 7.2 Abilities API registration (automatically exposes 6 secure admin tools via the official WordPress MCP Adapter), tested up to **WordPress 7.2** and **PHP 8.0–8.4+**.
+* **Encrypted Credentials:** AI API keys and SMTP passwords encrypted at rest (supports PHP constants/env vars).
+* **Parameterized SQL:** `$wpdb->prepare` with `%i` placeholders across all queries.
+* **Pre-Auth IP Rate Limiting:** Protects inbound webhooks and external cron endpoints.
+* **SSRF & HMAC Hardening:** SSRF-safe URL/media fetches and HMAC-signed tracking/recovery links.
+* **WPCS, Abilities API (MCP) & PCP:** Registers 6 secure admin abilities on WordPress 6.9+ / 7.2 via the official MCP Adapter; tested up to **WordPress 7.2** and **PHP 8.0–8.4+**.
 
 == Installation ==
 
@@ -214,38 +198,43 @@ This plugin connects to external third-party services to deliver AI generation, 
 1. **AI Providers (OpenAI, Anthropic Claude, Google Gemini, OpenRouter)**
 * **Purpose:** Generative AI APIs used to generate marketing copy, blog posts, email templates, SEO suggestions, and chatbot answers.
 * **Data Transmitted:** Submitted prompts, article topics, and visitor chat messages are sent to your configured provider upon request. Visitor email addresses are never transmitted.
-* **Policies:** [OpenAI Terms](https://openai.com/policies/terms-of-use/) | [OpenAI Privacy](https://openai.com/policies/privacy-policy/) | [Anthropic Terms](https://www.anthropic.com/legal/commercial-terms) | [Anthropic Privacy](https://www.anthropic.com/legal/privacy) | [Google Terms](https://policies.google.com/terms) | [Google Privacy](https://policies.google.com/privacy) | [OpenRouter Terms](https://openrouter.ai/terms) | [OpenRouter Privacy](https://openrouter.ai/privacy)
+* **Policies:** [OpenAI Terms](https://openai.com/policies/terms-of-use/), [OpenAI Privacy](https://openai.com/policies/privacy-policy/), [Anthropic Terms](https://www.anthropic.com/legal/commercial-terms), [Anthropic Privacy](https://www.anthropic.com/legal/privacy), [Google Terms](https://policies.google.com/terms), [Google Privacy](https://policies.google.com/privacy), [OpenRouter Terms](https://openrouter.ai/terms), [OpenRouter Privacy](https://openrouter.ai/privacy)
 
 2. **WPSpace OAuth Proxy (https://oauth.wpthemespace.com/v1)**
 * **Purpose:** Facilitates OAuth 2.0 authorization code exchange and token refresh for social media networks without bundling client application secrets in client code.
 * **Data Transmitted:** Authorization codes, refresh tokens, platform identifier, and callback URLs during connection setup.
-* **Policies:** [Terms of Service](https://wpthemespace.com/terms-of-service/) | [Privacy Policy](https://wpthemespace.com/privacy-policy/)
+* **Policies:** [Terms of Service](https://wpthemespace.com/terms-of-service/), [Privacy Policy](https://wpthemespace.com/privacy-policy/)
 
 3. **Stock Photo Providers (Pexels & Pixabay)**
 * **Purpose:** Royalty-free image search and download for social posts and blog content.
 * **Data Transmitted:** Search keywords sent upon administrator image search.
-* **Policies:** [Pexels Terms](https://www.pexels.com/terms-of-service/) | [Pexels Privacy](https://www.pexels.com/privacy-policy/) | [Pixabay Terms](https://pixabay.com/service/terms/) | [Pixabay Privacy](https://pixabay.com/service/privacy/)
+* **Policies:** [Pexels Terms](https://www.pexels.com/terms-of-service/), [Pexels Privacy](https://www.pexels.com/privacy-policy/), [Pixabay Terms](https://pixabay.com/service/terms/), [Pixabay Privacy](https://pixabay.com/service/privacy/)
 
 4. **Social Media Networks (Meta / Facebook & Instagram, LinkedIn, X / Twitter)**
 * **Purpose:** Publishing approved marketing posts, media, and captions to connected channels.
 * **Data Transmitted:** Post copy, media URLs, and OAuth access tokens when publishing.
-* **Policies:** [Meta Terms](https://www.facebook.com/terms.php) | [Meta Privacy](https://www.facebook.com/privacy/policy/) | [LinkedIn Terms](https://www.linkedin.com/legal/user-agreement) | [LinkedIn Privacy](https://www.linkedin.com/legal/privacy-policy) | [X Terms](https://x.com/en/tos) | [X Privacy](https://x.com/en/privacy)
+* **Policies:** [Meta Terms](https://www.facebook.com/terms.php), [Meta Privacy](https://www.facebook.com/privacy/policy/), [LinkedIn Terms](https://www.linkedin.com/legal/user-agreement), [LinkedIn Privacy](https://www.linkedin.com/legal/privacy-policy), [X Terms](https://x.com/en/tos), [X Privacy](https://x.com/en/privacy)
 
 5. **Email Delivery Relays & ESP Suppression APIs**
 * **Purpose:** Outbound email dispatch, delivery webhooks, and bounce suppression list synchronization.
 * **Data Transmitted:** API credentials during sync; email content and recipient addresses during campaign dispatch.
 * **Policies:**
-  - **Mailgun**: [Terms](https://www.mailgun.com/legal/terms/) | [Privacy](https://www.mailgun.com/legal/privacy-policy/)
-  - **Brevo**: [Terms](https://www.brevo.com/legal/termsofuse/) | [Privacy](https://www.brevo.com/legal/privacypolicy/)
-  - **SendGrid**: [Terms](https://www.twilio.com/en-us/legal/tos) | [Privacy](https://www.twilio.com/en-us/legal/privacy)
-  - **Amazon SES & SNS**: [Terms](https://aws.amazon.com/service-terms/) | [Privacy](https://aws.amazon.com/privacy/)
-  - **SparkPost**: [Terms](https://bird.com/legal/website-terms-of-use) | [Privacy](https://bird.com/legal/privacy)
-  - **Postmark**: [Terms](https://postmarkapp.com/terms-of-service) | [Privacy](https://postmarkapp.com/privacy-policy)
-  - **Resend**: [Terms](https://resend.com/legal/terms-of-service) | [Privacy](https://resend.com/legal/privacy-policy)
-  - **SendLayer**: [Terms](https://sendlayer.com/terms-of-service/) | [Privacy](https://sendlayer.com/privacy-policy)
-  - **SMTP.com**: [Terms](https://www.smtp.com/policies/terms-and-conditions/) | [Privacy](https://www.smtp.com/policies/privacy-policy/)
-  - **Google Gmail SMTP**: [Terms](https://policies.google.com/terms) | [Privacy](https://policies.google.com/privacy)
-  - **Microsoft Outlook / 365 SMTP**: [Terms](https://www.microsoft.com/en-us/servicesagreement) | [Privacy](https://privacy.microsoft.com/en-us/privacystatement)
+  - **Mailgun**: [Terms](https://www.mailgun.com/legal/terms/), [Privacy](https://www.mailgun.com/legal/privacy-policy/)
+  - **Brevo**: [Terms](https://www.brevo.com/legal/termsofuse/), [Privacy](https://www.brevo.com/legal/privacypolicy/)
+  - **SendGrid**: [Terms](https://www.twilio.com/en-us/legal/tos), [Privacy](https://www.twilio.com/en-us/legal/privacy)
+  - **Amazon SES & SNS**: [Terms](https://aws.amazon.com/service-terms/), [Privacy](https://aws.amazon.com/privacy/)
+  - **SparkPost**: [Terms](https://bird.com/legal/website-terms-of-use), [Privacy](https://bird.com/legal/privacy)
+  - **Postmark**: [Terms](https://postmarkapp.com/terms-of-service), [Privacy](https://postmarkapp.com/privacy-policy)
+  - **Resend**: [Terms](https://resend.com/legal/terms-of-service), [Privacy](https://resend.com/legal/privacy-policy)
+  - **SendLayer**: [Terms](https://sendlayer.com/terms-of-service/), [Privacy](https://sendlayer.com/privacy-policy)
+  - **SMTP.com**: [Terms](https://www.smtp.com/policies/terms-and-conditions/), [Privacy](https://www.smtp.com/policies/privacy-policy/)
+  - **Google Gmail SMTP**: [Terms](https://policies.google.com/terms), [Privacy](https://policies.google.com/privacy)
+  - **Microsoft Outlook / 365 SMTP**: [Terms](https://www.microsoft.com/en-us/servicesagreement), [Privacy](https://privacy.microsoft.com/en-us/privacystatement)
+
+6. **WPSpace Usage Insights (https://wpthemespace.com/wp-json/wpts-insights/v1/)**
+* **Purpose:** Optional opt-in diagnostics (`/opt-in`) and optional deactivation feedback (`/deactivation`). No data is sent by default.
+* **Data Transmitted:** On opt-in: site URL, site name, WordPress/PHP/plugin version, language, multisite and WooCommerce flags, user count, active modules, plugin counts, AI provider counts/slugs (no API keys), admin name, and admin email. On deactivation submit: selected reason, optional comment, and plugin version (site URL, admin email, and WP/PHP versions only if checked).
+* **Policies:** [Terms](https://wpthemespace.com/terms-of-service/), [Privacy Policy](https://wpthemespace.com/privacy-policy/)
 
 == Source Code ==
 
@@ -257,6 +246,7 @@ AI Marketing Expert connects to external services only when configured by an adm
 * **AI Chatbot**: Visitor messages are sent to your chosen AI provider strictly to generate replies. A GDPR opt-in consent notice is enabled by default. Visitor emails are never transmitted.
 * **Local Data Storage**: All subscriber lists, customer leads, and tracking metrics are stored securely in your WordPress database.
 * **Encryption at Rest**: API keys and SMTP credentials are encrypted at rest.
+* **Optional Usage Insights**: Collects basic diagnostic data and optional deactivation feedback only after you opt in via the admin notice, Settings toggle, or deactivation form. Learn more: [Privacy Policy](https://wpthemespace.com/privacy-policy/).
 
 == Screenshots ==
 
@@ -270,6 +260,12 @@ AI Marketing Expert connects to external services only when configured by an adm
 8. Subscriber management with segmentation
 
 == Changelog ==
+
+= 1.3.2 =
+* New: Modular `includes/insights/` folder with optional opt-in diagnostics notice, 7-day WordPress.org review notice (plugin screens only), and compact Elementor-style deactivation feedback modal.
+* New: Opt-in diagnostics toggle under Settings → General → Data Management.
+* New: Optional Managed AI Credits waitlist card under AI Providers settings.
+* Compliance: Documented `/wpts-insights/v1/` under External Services and Privacy Policy; recorded install timestamp on activation.
 
 = 1.3.1 =
 * New: Native WordPress 6.9+ / 7.x Abilities API & MCP Adapter Support — registers 6 administrator-gated abilities (`get-site-analytics`, `get-chatbot-leads`, `get-email-stats`, `run-seo-audit`, `list-social-accounts`, `create-social-draft`) so AI agents (Claude, ChatGPT, Cursor, VS Code) can securely query analytics, leads, SEO audits, and create social drafts when the official WordPress MCP Adapter is active.
@@ -446,6 +442,9 @@ AI Marketing Expert connects to external services only when configured by an adm
 * React-based unified admin dashboard
 
 == Upgrade Notice ==
+
+= 1.3.2 =
+Adds modular opt-in diagnostic insights (default OFF, 365-day silence on decline, Settings opt-out), a 7-day review prompt scoped to plugin pages, a multi-checkbox opt-in deactivation modal, and an optional Managed AI Credits waitlist card.
 
 = 1.3.1 =
 Major feature & stability update: New Cookieless Site Analytics module with 0ms Instant Analytics WP Dashboard Widget, Native WordPress 6.9+ / 7.2 Abilities API & MCP Adapter support (6 secure admin tools), Chatbot Inbox & full-width bubble UI, Social Media Publish Now & Instagram OAuth fixes, and 0 Errors / 0 Warnings on WordPress Plugin Check (PCP).

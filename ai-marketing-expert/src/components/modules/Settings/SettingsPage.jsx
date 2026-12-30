@@ -461,6 +461,26 @@ const SettingsPage = () => {
 									help={ __( 'Remove all plugin data when the plugin is deleted.', 'ai-marketing-expert' ) }
 								/>
 
+								<div style={ { marginTop: 16, paddingTop: 16, borderTop: '1px solid #e2e8f0' } }>
+									<ToggleControl
+										label={ __( 'Share non-sensitive diagnostic data (opt-in)', 'ai-marketing-expert' ) }
+										checked={ !! settings.usage_tracking_optin }
+										onChange={ async ( v ) => {
+											const nextSettings = { ...settings, usage_tracking_optin: v };
+											setSettings( nextSettings );
+											try {
+												const result = await post( '/settings', nextSettings );
+												setSettings( result.settings || nextSettings );
+												setNotice( { type: 'success', message: v ? __( 'Thank you for helping improve AI Marketing Expert.', 'ai-marketing-expert' ) : __( 'Usage data sharing turned off.', 'ai-marketing-expert' ) } );
+											} catch ( err ) {
+												setSettings( settings );
+												setNotice( { type: 'error', message: err.message } );
+											}
+										} }
+										help={ __( 'Optional. Shares site URL, WordPress/PHP/plugin versions, active module counts, and admin name/email with wpthemespace.com for updates and diagnostics. Never collects API keys, passwords, subscribers, or chat logs.', 'ai-marketing-expert' ) }
+									/>
+								</div>
+
 								<div style={ { marginTop: 20, paddingTop: 16, borderTop: '1px solid #e2e8f0', maxWidth: 360 } }>
 									<SelectControl
 										label={ __( 'Log & Automation History Retention', 'ai-marketing-expert' ) }

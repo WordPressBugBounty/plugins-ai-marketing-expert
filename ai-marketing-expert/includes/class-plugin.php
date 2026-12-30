@@ -189,6 +189,10 @@ final class Plugin {
 		add_action( 'aime_daily_cleanup', array( UsageTracker::class, 'cleanup' ) );
 		add_action( 'aime_daily_cleanup', 'aime_prune_logs' );
 
+		// WP.org-compliant opt-in insights, 7-day review prompt, and deactivation feedback.
+		require_once AIME_PLUGIN_DIR . 'includes/insights/class-insights-loader.php';
+		Insights\InsightsLoader::init();
+
 		// WooCommerce abandoned cart tracker & recovery engine.
 		if ( class_exists( 'WooCommerce' ) ) {
 			require_once AIME_PLUGIN_DIR . 'includes/class-cart-tracker.php';

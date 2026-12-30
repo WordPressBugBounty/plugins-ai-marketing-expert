@@ -680,6 +680,64 @@ const AiProvidersPage = () => {
 			</div>
 			) }
 
+			{ /* Optional Managed AI Credits beta waitlist (hidden when white-labeled) */ }
+			{ pageTab === 'providers' && ! window.aimeData?.branding?.hide_external_links && (
+				<Card className="aime-managed-ai-waitlist">
+					<div
+						style={ {
+							display: 'flex',
+							flexFlow: 'row wrap',
+							alignItems: 'center',
+							justifyContent: 'space-between',
+							gap: '12px 20px',
+							padding: '16px 20px',
+							borderLeft: '4px solid #4f46e5',
+						} }
+					>
+						<div style={ { flex: '1 1 360px', minWidth: 0 } }>
+							<span
+								style={ {
+									display: 'inline-block',
+									padding: '2px 8px',
+									marginBottom: 6,
+									borderRadius: 999,
+									background: '#eef2ff',
+									color: '#4338ca',
+									fontSize: 11,
+									fontWeight: 700,
+									letterSpacing: '0.03em',
+									textTransform: 'uppercase',
+								} }
+							>
+								{ __( 'Coming Soon · Optional', 'ai-marketing-expert' ) }
+							</span>
+							<h3 style={ { margin: '0 0 4px', fontSize: 14.5, color: '#0f172a' } }>
+								{ __( 'Prefer 1-Click AI Without Managing API Keys?', 'ai-marketing-expert' ) }
+							</h3>
+							<p style={ { margin: 0, fontSize: 12.5, color: '#475569', lineHeight: 1.5 } }>
+								{ __( 'Bring Your Own Key (BYOK) remains 100% free and unlimited forever. If you want plug-and-play Managed AI Credits (around $15/month, no developer console or surprise bills), join the early-access waitlist.', 'ai-marketing-expert' ) }
+							</p>
+						</div>
+						<div style={ { flexShrink: 0, textAlign: 'right' } }>
+							<a
+								href="https://wpthemespace.com/managed-ai-waitlist/?utm_source=wp_plugin&utm_medium=ai_providers&utm_campaign=managed_ai_waitlist"
+								target="_blank"
+								rel="noopener noreferrer"
+								className="button button-secondary"
+								style={ {
+									borderColor: '#4f46e5',
+									color: '#4338ca',
+									fontWeight: 600,
+									textDecoration: 'none',
+								} }
+							>
+								{ __( 'Join Managed AI Waitlist →', 'ai-marketing-expert' ) }
+							</a>
+						</div>
+					</div>
+				</Card>
+			) }
+
 			{ /* AI Usage & Cost dashboard */ }
 			{ pageTab === 'usage' && (
 				<Card
